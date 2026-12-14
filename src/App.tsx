@@ -1,66 +1,232 @@
-/** Hub's shell: one navigation for everything, each page assembled from the products as you. */
-import { useEffect, useState } from "react";
-import { ErrorPanel, Loading, Shell, focusMain, readThemePreference, setThemePreference, type ThemePreference } from "@stack-ui/react";
-import { useHub } from "./hub";
-import { Home } from "./pages/home";
-import { Work } from "./pages/work";
-import { Applications, Ask, ConnectionsPage, Governance, Knowledge, Settings } from "./pages/more";
+/**
+ * Boundry Hub: one application. One sign-in and one session (FeltKit accounts, single sign-on in production), one
+ * navigation, and every module's screens mounted here directly: no product shells, no second sign-in, no
+ * cross-origin calls. Each screen calls the module's own functions on this app, and each function decides what
+ * the signed-in person may see and do; the shell only arranges them.
+ */
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useConnectionState, useFeltKit, useMutation, useQuery, useQueryState, useSession } from "@feltdb/feltkit/react";
+import { Alert, Button, ErrorPanel, FreshnessLabel, Loading, Select, Shell, focusMain, readThemePreference, setThemePreference, type ThemePreference } from "@stack-ui/react";
+import { api } from "../feltkit/_generated/api.js";
+import { NAVIGATION, go, parseRoute, type Route } from "./routes";
+import { Today } from "./pages/today";
+// Sign-in and the session's edges: one implementation for the whole app (the products' copies were identical).
+import { ResetForm, SignedOut } from "../modules/canvas/src/auth";
+import { useSingleSignOn } from "../modules/canvas/src/sso";
+import { Notifications } from "../modules/canvas/src/collab/Notifications";
+// My Work
+import { Chat } from "../modules/mywork/src/chat";
+import { Research } from "../modules/mywork/src/research";
+import { Activity, Files, MemoryScreen, Projects, Settings as MyWorkSettings, Tasks } from "../modules/mywork/src/screens";
+import { clientDay } from "../modules/mywork/src/ui";
+// Meetings
+import { Home as MeetingsHome } from "../modules/meetings/src/Home";
+import { MeetingFrame } from "../modules/meetings/src/MeetingFrame";
+import { Call } from "../modules/meetings/src/Call";
+import { Recap } from "../modules/meetings/src/Recap";
+import { Settings as MeetingsSettings } from "../modules/meetings/src/Settings";
+import { AgentRegistry } from "../modules/meetings/src/AgentRegistry";
+// Workspaces (Canvas)
+import { Home as CanvasHome } from "../modules/canvas/src/Home";
+import { Invite } from "../modules/canvas/src/Invite";
+import { WorkspaceView } from "../modules/canvas/src/WorkspaceView";
 
-export const PAGES = [
-  { id: "home", path: "/", label: "Home", render: () => <Home /> },
-  { id: "ask", path: "/ask", label: "Ask", render: () => <Ask /> },
-  { id: "work", path: "/work", label: "Work", render: () => <Work /> },
-  { id: "applications", path: "/applications", label: "Applications", render: () => <Applications /> },
-  { id: "connections", path: "/connections", label: "Connections", render: () => <ConnectionsPage /> },
-  { id: "knowledge", path: "/knowledge", label: "Knowledge", render: () => <Knowledge /> },
-  { id: "governance", path: "/governance", label: "Governance", render: () => <Governance /> },
-  { id: "settings", path: "/settings", label: "Settings", render: () => <Settings /> },
-] as const;
+type Notice = { tone: "critical" | "info"; text: string } | null;
 
-function usePath(): [string, (href: string) => void] {
-  const [path, setPath] = useState(() => location.pathname);
+function describe(error: unknown): string {
+  if (error && typeof error === "object" && "message" in error) return String((error as { message: unknown }).message);
+  return String(error);
+}
+
+function useLocation(): Route {
+  const read = () => parseRoute(location.pathname, location.hash);
+  const [route, setRoute] = useState<Route>(read);
   useEffect(() => {
-    const onPop = () => setPath(location.pathname);
-    addEventListener("popstate", onPop);
-    return () => removeEventListener("popstate", onPop);
+    const on = () => setRoute(read());
+    addEventListener("popstate", on);
+    addEventListener("hashchange", on);
+    return () => (removeEventListener("popstate", on), removeEventListener("hashchange", on));
   }, []);
-  return [path, (href) => {
-    if (href === location.pathname) return;
-    history.pushState(null, "", href);
-    setPath(href);
-    focusMain();
-  }];
+  // My Work's old in-app links (#/chat/<id>, #/tasks) become Hub addresses.
+  useEffect(() => {
+    if (location.pathname === "/" && /^#\/?\w/.test(location.hash) && route.section !== "today" && route.section !== "not-found") {
+      go(route.section === "ask" ? `/ask${route.conversation ? `/${encodeURIComponent(route.conversation)}` : ""}` : `/${route.section}`, true);
+    }
+  }, [route]);
+  return route;
 }
 
 export function App() {
-  const hub = useHub();
-  const [path, navigate] = usePath();
+  const { session, signInAsDevUser, signIn, signUp, signOut } = useSession();
+  const client = useFeltKit();
+  const live = useConnectionState();
+  const route = useLocation();
+  const principal = session?.principal ?? null;
+  const [notice, setNotice] = useState<Notice>(null);
+  const report = useCallback((error: unknown) => setNotice({ tone: "critical", text: describe(error) }), []);
+  const inform = useCallback((text: string) => setNotice({ tone: "info", text }), []);
+  useEffect(() => {
+    if (!notice) return;
+    const timer = setTimeout(() => setNotice(null), 7000);
+    return () => clearTimeout(timer);
+  }, [notice]);
+
+  // In development, sign in as the first dev user so the app works on first load (not on a workspace or invitation
+  // link, which may be meant to open signed out).
+  const tried = useRef(false);
+  const openSignedOut = route.section === "canvas" && route.page !== "list";
+  useEffect(() => {
+    if (session && !principal && session.devUsers.length && !tried.current && !openSignedOut) {
+      tried.current = true;
+      void signInAsDevUser(session.devUsers[0]!.id);
+    }
+  }, [session, principal, signInAsDevUser, openSignedOut]);
+
+  // Single sign-on is the only way in, in production: a signed-out page goes straight to the provider.
+  useSingleSignOn({ ready: Boolean(session), signedIn: Boolean(principal), settings: session?.accounts, failed: notice?.tone === "critical", start: (id) => void client.signInWith(id) });
+  const [resetToken, setResetToken] = useState<string | null>(null);
+  useEffect(() => {
+    void client.handleRedirect().then((r) => {
+      if (r?.kind === "reset") setResetToken(r.token);
+      else if (r?.kind === "verified") inform(`${r.email} is verified.`);
+      else if (r?.kind === "error" || r?.kind === "verify-failed") setNotice({ tone: "critical", text: r.message });
+    });
+  }, [client, inform]);
+
   const [theme, setTheme] = useState<ThemePreference>(() => readThemePreference());
   const [menuOpen, setMenuOpen] = useState(false);
-  const page = PAGES.find((p) => p.path === path);
+  const me = principal ? { id: principal.id, name: principal.displayName ?? principal.id } : null;
+  const isMeetingsAdmin = Boolean(session?.permissions?.includes("meetings.settings.write"));
+  const waiting = useQuery(api.mywork_actions.list, principal ? { status: "proposed" } : "skip")?.length ?? 0;
+
+  // A call is a specialized surface: it takes the whole window, inside the same app and session.
+  if (me && route.section === "meetings" && route.page === "call") {
+    return (
+      <div className="hub-mod-meetings hub-call" data-hub-page="call">
+        {notice && <div className={`notice ${notice.tone === "critical" ? "error" : "info"}`} role="status">{notice.text}</div>}
+        <MeetingFrame key={`${route.code}:${me.id}`} code={route.code} me={me} isAdmin={isMeetingsAdmin} onError={report}>
+          <Call code={route.code} me={me} onError={report} />
+        </MeetingFrame>
+      </div>
+    );
+  }
+
+  const current = route.section === "not-found" ? null : route.section;
+  const workspaceOpen = route.section === "canvas" && route.page === "workspace";
+  const navigation = NAVIGATION.map((n, order) => ({
+    id: n.section,
+    label: n.section === "approvals" && waiting > 0 ? `${n.label} (${waiting})` : n.label,
+    href: n.href,
+    order,
+    current: current === n.section,
+    ...(n.group ? { group: n.group } : {}),
+  }));
+
+  const account = (
+    <div className="hub-account">
+      {principal && <Notifications key={principal.id} />}
+      <FreshnessLabel freshness={live ? "live" : "unknown"} source={live ? "Changes appear as they happen" : "Connecting"} attrs={{ "data-testid": "live" }} />
+      {session && session.devUsers.length > 0 ? (
+        <Select
+          id="hub-identity"
+          label="Signed in as"
+          value={principal?.id ?? ""}
+          onChange={(v) => void (v ? signInAsDevUser(v).catch(report) : signOut())}
+          options={[{ value: "", label: "Signed out" }, ...session.devUsers.map((u) => ({ value: u.id, label: u.name }))]}
+        />
+      ) : principal ? (
+        <Button variant="ghost" label="Sign out" onClick={() => void signOut().catch(report)} />
+      ) : null}
+    </div>
+  );
+
+  let body: ReactNode;
+  if (!session) body = <Loading what="Connecting" />;
+  else if (resetToken) body = <div className="hub-narrow"><ResetForm token={resetToken} onDone={() => (setResetToken(null), inform("Your password is set. Other sessions were signed out."))} /></div>;
+  else if (route.section === "canvas" && route.page === "workspace") {
+    // A workspace may be public: its page opens signed out, and the workspace decides what it shows.
+    body = <WorkspaceView key={route.workspace.ref} route={route.workspace} signedIn={Boolean(principal)} principalId={principal?.id ?? null} onError={report} onInfo={inform} onHere={() => undefined} />;
+  } else if (route.section === "canvas" && route.page === "invite") body = <Invite key={principal?.id ?? "anon"} signedIn={Boolean(principal)} onError={report} />;
+  else if (!principal || !me) body = <SignedOut devUsers={session.devUsers} accounts={session.accounts ?? null} onDevSignIn={(id) => signInAsDevUser(id).catch(report)} onSignIn={signIn} onSignUp={signUp} />;
+  else body = <Signed route={route} me={me} isMeetingsAdmin={isMeetingsAdmin} onError={report} dashboard={session.dashboard ?? null} onSignOut={session.devUsers.length ? undefined : () => void signOut().catch(report)} />;
+
   return (
     <Shell
       product={{ name: "Boundry Hub", homeHref: "/" }}
       family={false}
       otherProducts={[]}
-      navigation={PAGES.map((p) => ({ id: p.id, label: p.label, href: p.path, current: p.path === path }))}
-      onNavigate={(href) => (setMenuOpen(false), navigate(href))}
+      navigation={navigation}
+      onNavigate={(href) => (setMenuOpen(false), go(href), requestAnimationFrame(() => focusMain()))}
       narrowNavigation="menu"
       navigationOpen={menuOpen}
       onNavigationToggle={setMenuOpen}
       menuLabel="Hub menu"
+      account={account}
       theme={{ preference: theme, onChange: (p) => setTheme(setThemePreference(p)) }}
-      mainAttrs={{ "data-hub-page": page?.id ?? "not-found" }}
+      className={workspaceOpen ? "hub-shell collab-space-shell collab-space-shell--canvas" : "hub-shell"}
+      mainAttrs={{ "data-hub-page": current ?? "not-found", ...(workspaceOpen ? { "data-collab-space-main": "canvas" } : {}) }}
     >
-      {hub.configError ? (
-        <ErrorPanel title="Hub couldn't load its configuration" message={hub.configError} />
-      ) : !hub.config ? (
-        <Loading what="Starting Hub" />
-      ) : page ? (
-        page.render()
-      ) : (
-        <ErrorPanel title="Page not found" message="There is no such page in Hub." />
+      {notice && (
+        <Alert tone={notice.tone} attrs={{ "data-testid": "notice" }} actions={<Button variant="ghost" size="sm" label="Dismiss" onClick={() => setNotice(null)} />}>
+          {notice.text}
+        </Alert>
       )}
+      {body}
     </Shell>
   );
+}
+
+/** Everything that needs a signed-in person. */
+function Signed({ route, me, isMeetingsAdmin, onError, dashboard, onSignOut }: { route: Route; me: { id: string; name: string }; isMeetingsAdmin: boolean; onError: (e: unknown) => void; dashboard: string | null; onSignOut?: () => void }) {
+  const settings = useQuery(api.mywork_settings.get);
+  const send = useMutation(api.mywork_assistant.send);
+  const openConversation = (id: string) => go(`/ask/${encodeURIComponent(id)}`);
+  // A question asked from another screen opens a new conversation with it.
+  const ask = (text: string) => void send({ text, ...clientDay() }).then((r) => openConversation(r.conversationId)).catch(onError);
+  const mywork = (child: ReactNode) => <div className="hub-mod-mywork">{child}</div>;
+  const meetings = (child: ReactNode) => <div className="hub-mod-meetings">{child}</div>;
+
+  switch (route.section) {
+    case "today":
+      return <Today me={me} onError={onError} onAsk={ask} />;
+    case "ask":
+      return mywork(<Chat conversationId={route.conversation} onConversation={(id) => go(id ? `/ask/${encodeURIComponent(id)}` : "/ask")} onError={onError} name={settings?.name ?? null} />);
+    case "tasks":
+      return mywork(<Tasks onError={onError} />);
+    case "memory":
+      return mywork(<MemoryScreen onError={onError} onOpenConversation={openConversation} />);
+    case "research":
+      return mywork(<Research onError={onError} onOpenConversation={openConversation} />);
+    case "projects":
+      return mywork(<Projects onError={onError} onAsk={ask} />);
+    case "files":
+      return mywork(<Files onError={onError} />);
+    case "approvals":
+      return mywork(<Activity onError={onError} onOpenConversation={openConversation} />);
+    case "settings":
+      return (
+        <>
+          {mywork(<MyWorkSettings onError={onError} dashboard={dashboard} principal={me.name} {...(onSignOut ? { onSignOut } : {})} />)}
+          {isMeetingsAdmin && meetings(<><MeetingsSettings onError={onError} /><AgentRegistry onError={onError} /></>)}
+        </>
+      );
+    case "meetings":
+      if (route.page === "recap") return meetings(<Recap code={route.code} callNumber={route.call} me={me.id} />);
+      if (route.page === "meeting") return meetings(<MeetingById id={route.id} />);
+      return meetings(<MeetingsHome me={me} onError={onError} />);
+    case "canvas":
+      return <CanvasHome onError={onError} />;
+    default:
+      return <ErrorPanel title="Page not found" message="There is no such page in Hub." />;
+  }
+}
+
+/** /meetings/<id>: the host and invitees continue at the meeting; anyone else gets the same answer as for no meeting. */
+function MeetingById({ id }: { id: string }) {
+  const found = useQueryState(api.meetings_meetings.locate, { id });
+  useEffect(() => {
+    if (found.data) go(`/m/${found.data.code}`, true);
+  }, [found.data]);
+  if (found.error) return <ErrorPanel title="This meeting isn’t available" message="There is no meeting at this address, or you are not its host or invited to it." attrs={{ "data-testid": "meeting-unavailable" }} />;
+  return <Loading what="Opening the meeting" />;
 }
