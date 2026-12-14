@@ -2,24 +2,28 @@
   "name": "boundry-hub",
   "private": true,
   "version": "0.1.0",
-  "description": "Boundry Hub: one place to do your work across the Boundry products. Each product keeps its own data, identity and permissions; Hub acts only as you, through each product's declared capabilities.",
+  "description": "Boundry Hub: one application for your work. Sign in once; My Work, Meetings and Workspaces are modules of the same app, each keeping its own rules.",
   "type": "module",
   "scripts": {
     "dev": "feltkit dev",
     "build": "feltkit build",
     "start": "feltkit start",
     "typecheck": "tsc --noEmit",
-    "test": "node --import tsx --test tests/*.test.ts",
+    "test": "node --import tsx --test tests/*.test.ts && ./scripts/test-modules.sh",
     "test:e2e": "node scripts/e2e.mjs",
     "check:stack-ui": "node scripts/stack-ui-conformance.mjs"
   },
   "dependencies": {
+    "@appport/protocol": "1.9.1",
+    "@appport/resolver-client": "0.3.2",
+    "@authboundry/local": "0.2.0",
     "@feltdb/feltkit": "0.6.6",
     "@stack-ui/core": "0.12.0",
     "@stack-ui/react": "0.12.0",
     "@stack-ui/tokens": "0.12.0",
     "react": "19.3.1",
-    "react-dom": "19.3.1"
+    "react-dom": "19.3.1",
+    "tesseract.js": "7.0.0"
   },
   "devDependencies": {
     "@types/node": "26.6.6",

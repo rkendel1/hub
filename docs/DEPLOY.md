@@ -1,32 +1,28 @@
-# Deploying Hub
+# Deploying
 
-Not deployed. This is the plan; each step needs the owner's go-ahead.
+Target: `https://hub.boundry.company`. Nothing is deployed until it is explicitly authorized.
 
-## Preconditions
-- A FeltKit release containing trusted first-party origins, and each product Hub should reach upgraded to it.
-- Hub on the same site as the products: `https://hub.boundry.company` beside the products under
-  `*.workspace.boundry.company`. The name exists in DNS (DNS only, no proxy).
+## One application
 
-## Hub
-- Build: `npm ci && npm run build`; run: `npm start` (FeltKit server, serves the page and `config:get`).
-- Environment: `HUB_ORIGIN_MYWORK`, `HUB_ORIGIN_MEETINGS`, `HUB_ORIGIN_CANVAS`, `HUB_ORIGIN_TEAMS`, `HUB_ORIGIN_EVE`,
-  `HUB_ORIGIN_APPBOUNDRY`: exact `https://` origins. A malformed value is shown as "not configured correctly",
-  never used.
-- Hub holds no secret and no data. It needs FeltKit's normal storage only because FeltKit requires it; nothing is
-  written.
-- Behind the same reverse proxy as the products, with TLS for `hub.boundry.company`.
+`npm ci && npm run build && npm start` (FeltKit production mode, HTTPS in front). Configuration by environment:
 
-## Each product
-- `FELTKIT_TRUSTED_ORIGINS=https://hub.boundry.company`. An invalid value stops the product at start, so check
-  the deploy log.
-- Nothing else changes: sign-in, roles, capabilities, data.
+| Setting | Purpose |
+| --- | --- |
+| `SSO_ISSUER`, `SSO_CLIENT_ID`, `SSO_NAME` and the `sso-client-secret` credential | the organization's single sign-on, the only way in |
+| `AUTHBOUNDRY_URL`, `AUTHBOUNDRY_APPLICATION` and the `credential-ref:authboundry-check` credential | delegated authority for My Work (keep the existing application id) |
+| model reference (`ref://prod/personalos/model`) | the assistant's model, changeable without a redeploy |
+| integrations' credentials (Google, Resolver, Slack, Jira, EVE) | per module, as before |
 
-## Verify after deploy
-- From `https://hub.boundry.company`, the product's `/api/session` answers with
-  `Access-Control-Allow-Origin: https://hub.boundry.company`; from any other origin, without it.
-- Run `npm run test:e2e` against a staging stack with seeded people (it signs in through development sign-in, so
-  it is not for production).
+## Before opening
+
+1. `npm run typecheck`, `npm test` (Hub and every module), `npm run test:e2e` against a production-mode instance.
+2. Data migration rehearsal on a copy (docs/MIGRATION.md), with counts per collection.
+3. Load: the busiest module paths (meeting join and signaling, workspace object updates, the assistant's turn) under
+   expected concurrency on the target host size.
+4. Security: sign-in only through SSO; a member of another organization's deployment has nothing here; the
+   permission tests pass; no secret in logs.
 
 ## Rollback
-- Product: remove `FELTKIT_TRUSTED_ORIGINS` and restart. Hub shows it as not reachable.
-- Hub: stop it. Products and Workplace are unaffected.
+
+Hub is one artifact: roll back to the previous build. Before the data cutover, the products are untouched and remain
+the authority; after it, see the rollback note in docs/MIGRATION.md.
