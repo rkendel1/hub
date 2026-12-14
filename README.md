@@ -1,15 +1,17 @@
 # Boundry Hub
 
-One place to do your work across the Boundry products: your tasks, meetings, commitments, decisions and assistant,
-changed in place, as you. Each product stays the authority for its data, identity and permissions; Hub calls the
-capabilities the products publish, from your browser, with your own session in each product. Hub has no accounts
-and stores nothing.
+One application for your work: your day, tasks and assistant (My Work), meetings, and shared workspaces, behind one
+sign-in, one session and one navigation. Built with FeltKit. Each module keeps its own rules: every function checks
+the signed-in person's permission for that module, and the shell only arranges what the functions return.
 
 - [Architecture and decisions](docs/ARCHITECTURE.md)
-- [Capability inventory](docs/INVENTORY.md)
-- [Information architecture](docs/IA.md)
-- [Migration from Workplace](docs/MIGRATION.md)
-- [Deploying](docs/DEPLOY.md)
+- [Migration: what moved, how, and what has not](docs/MIGRATION.md)
+- [Deploying and rolling back](docs/DEPLOY.md)
 - [Running locally](docs/LOCAL.md)
 
-Requires products on a FeltKit release with trusted first-party origins, configured to trust Hub's origin.
+```bash
+npm ci && npm run dev
+```
+
+Tests: `npm test` (Hub's own tests, then every module's suite), `npm run typecheck`, `npm run test:e2e` (browser,
+against a running `npm run dev`).
