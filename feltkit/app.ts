@@ -17,6 +17,7 @@ import { singleSignOn } from "./_sso.js";
 import { scoped } from "./_modules.ts";
 import { OWNER as MYWORK_OWNER, BRIDGE as MYWORK_BRIDGE, XADAPTER as MYWORK_XADAPTER } from "../modules/mywork/server/_roles.ts";
 import { AGENT_CAPABILITIES as MYWORK_AGENT_CAPABILITIES, CAPABILITIES as MYWORK_CAPABILITIES } from "../modules/mywork/server/_authority.ts";
+import { GUEST_BASE as MP_GUEST_BASE, MEMBER as MP_MEMBER, ADMIN as MP_ADMIN, OWNER as MP_OWNER, FOUNDRY as MP_FOUNDRY } from "../modules/multiplayer/server/_roleTable.ts";
 
 /** The deployment's single sign-on (feltkit/_sso.ts): with it, the only way in. */
 const sso = singleSignOn();
@@ -54,6 +55,32 @@ const MEETINGS_ADMIN = [
 // in the product every account was the "owner" of their own data; in Hub every member is, for their own records only.
 const MYWORK_MEMBER = scoped("mywork", MYWORK_OWNER);
 
+// ---- Workspaces (modules/multiplayer, from multiplayer) --------------------------------------------------------------
+// Slack-like workspaces: channels, direct messages, threads, files, presence, the room agent. A workspace is a FeltKit
+// tenant: FeltKit owns workspaces, memberships, invitations and the caller's role in the session's workspace, and
+// Multiplayer's own policy (modules/multiplayer/server/_authz.ts, below) decides each conversation. The workspace roles
+// are held only inside a workspace, beside the account's roles; their names start with "workspace-" so they never
+// meet Hub's account roles. EVE Foundry, the fleet and deploys are not part of Hub (docs/MIGRATION.md), so their
+// permissions are left out.
+const withoutFoundry = (list: readonly string[]) => list.filter((p) => !MP_FOUNDRY.includes(p) && !p.startsWith("deploy.") && p !== "feltkit.workers.write");
+const MP_WORKSPACE = {
+  "workspace-guest": scoped("multiplayer", withoutFoundry(MP_GUEST_BASE)),
+  "workspace-member": scoped("multiplayer", withoutFoundry(MP_MEMBER)),
+  "workspace-admin": scoped("multiplayer", withoutFoundry(MP_ADMIN)),
+  "workspace-owner": scoped("multiplayer", withoutFoundry(MP_OWNER)),
+  // The room agent and any agent an admin adds to a workspace.
+  "workspace-agent": scoped("multiplayer", ["agents.work", "messages.read", "messages.write", "plans.read", "plans.write", "presence.write", "notifications.send", "channels.manage"]),
+};
+
+/** What Multiplayer's own authorization decides (the request as FeltKit hands it to `authorize`). */
+const MULTIPLAYER_EVENTS = new Set(["conversation.typing"]);
+const MULTIPLAYER_AGENTS = new Set(["agent/multiplayer-assistant", "agent/personalos"]);
+function isMultiplayer(r: { function: string; kind: string }): boolean {
+  if (r.kind === "observe") return MULTIPLAYER_EVENTS.has(r.function);
+  if (r.kind === "integration") return r.function.startsWith("personalos.");
+  return r.function.startsWith("multiplayer_") || MULTIPLAYER_AGENTS.has(r.function);
+}
+
 /** What every signed-in person holds, from every module. */
 const MEMBER = [
   ...CANVAS_MEMBER,
@@ -61,6 +88,8 @@ const MEMBER = [
   ...MYWORK_MEMBER,
   // FeltKit services used through the modules' own functions, which check the record first.
   "files.read", "files.write", "notifications.read", "notifications.update", "integrations.use", "feltkit.agent.write",
+  // Posting a message emits Multiplayer's message.posted webhook, authorized as the person who posted it.
+  "webhooks.emit", "webhooks.deliver",
 ];
 const unique = (...lists: readonly string[][]) => [...new Set(lists.flat())];
 
@@ -85,6 +114,11 @@ export const app = feltkit({
     scribe: ["meetings.scribe.run", "notifications.send"],
     assistant: ["meetings.assistant.run"],
     janitor: ["meetings.janitor.run", "notifications.send"],
+    ...MP_WORKSPACE,
+    // Multiplayer's connected PersonalOS participant (@personalos) and the signed events PersonalOS sends back. Dormant
+    // until an operator configures PERSONALOS_URL and an admin adds it to a workspace.
+    personalos: scoped("multiplayer", ["personalos.work", "personalos.call", "messages.read", "messages.write", "presence.write", "notifications.send", "webhooks.emit", "webhooks.deliver"]),
+    "personalos-events": ["webhooks.receive", "multiplayer.personalos.events"],
   },
   // One account per person. With single sign-on configured it is the only way in; a new account is a member.
   auth: {
@@ -92,7 +126,13 @@ export const app = feltkit({
     ...(sso ? { providers: sso.providers } : {}),
     // When a session ends (sign-out, revocation, expiry), the connections it held in a call end at once.
     onSessionEnd: "meetings_calls:sessionEnded",
+    // Multiplayer's workspaces. The first role is the highest; whoever creates a workspace holds it.
+    tenant: { name: "workspace", roles: ["workspace-owner", "workspace-admin", "workspace-member", "workspace-guest", "workspace-agent"] },
   },
+  // Multiplayer's conversation policy (who reads and writes each channel and direct message) for everything of its own:
+  // its functions, its typing events, its agents' runs and its PersonalOS integration. Every other module authorizes
+  // inside its own functions. Loaded on first use: it imports the module's collections.
+  authorize: async (request) => (isMultiplayer(request) ? (await import("../modules/multiplayer/server/_authz.ts")).authorize(request) : true),
   dev: {
     users: [
       { id: "ada", name: "Ada Lovelace", roles: ["member", "admin"] },
@@ -119,7 +159,7 @@ export const app = feltkit({
   agent: { model: { production: "ref://prod/personalos/model", ...(process.env.PERSONALOS_MODEL_REF ? { development: process.env.PERSONALOS_MODEL_REF as `ref://${string}` } : {}) } },
   services: {
     files: { maxBytes: 10 * 1024 * 1024 },
-    notifications: { types: ["mention", "reply", "meeting.invited", "actionitem.assigned", "actionitem.due", "recap.ready", "reminder.due", "checkin.daily", "review.weekly", "outbox.result"] },
+    notifications: { types: ["mention", "reply", "meeting.invited", "actionitem.assigned", "actionitem.due", "recap.ready", "reminder.due", "checkin.daily", "review.weekly", "outbox.result", "agent.replied"] },
     jobs: {
       handlers: {
         "maintenance.sweep": "meetings_maintenance:sweep", "agents.notify": "meetings_orgagents:notify",
@@ -129,7 +169,11 @@ export const app = feltkit({
       },
     },
     // Signed outbound events to endpoints an operator registers (My Work).
-    webhooks: { events: ["task.completed", "reminder.fired", "document.added", "interaction.updated"] },
+    // Multiplayer: message.posted out; PersonalOS's signed interaction.updated in, as personalos-events.
+    webhooks: {
+      events: ["task.completed", "reminder.fired", "document.added", "interaction.updated", "message.posted"],
+      inbound: { personalos: { handler: "multiplayer_personalos:inbound", roles: ["personalos-events"] } },
+    },
     schedules: true,
     configuration: true,
     // An API key holds the agent role: that is how an agent outside this deployment attends a meeting.

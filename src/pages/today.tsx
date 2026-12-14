@@ -1,6 +1,6 @@
 /**
  * Today: your day (My Work's briefing), and what other people are waiting on you for: action items assigned to you
- * in meetings, and commitments assigned to you in workspaces. One page, one session; each list is what its module
+ * in meetings, and commitments assigned to you on Canvas. One page, one session; each list is what its module
  * lets you see. An action item becomes a task in one step (feltkit/workflows.ts), and says so afterwards.
  */
 import { useState } from "react";
@@ -79,15 +79,15 @@ function Commitments() {
   return (
     <section className="hub-section" data-block="commitments">
       <header className="hub-section-head">
-        <h2>Commitments in workspaces</h2>
-        <Button variant="ghost" size="sm" label="All workspaces" onClick={() => go("/canvas")} />
+        <h2>Commitments on Canvas</h2>
+        <Button variant="ghost" size="sm" label="Open Canvas" onClick={() => go("/canvas")} />
       </header>
       {mine.error ? (
         <ErrorPanel title="Couldn't load your commitments" message={mine.error.message} />
       ) : !mine.data ? (
         <Loading what="Loading commitments" />
       ) : mine.data.items.length === 0 ? (
-        <EmptyState headingLevel={3} title="Nothing assigned to you" body="Commitments assigned to you in a workspace appear here." />
+        <EmptyState headingLevel={3} title="Nothing assigned to you" body="Commitments assigned to you on a Canvas board appear here." />
       ) : (
         <ul className="hub-list">
           {mine.data.items.map(({ workspace, commitment }) => (
