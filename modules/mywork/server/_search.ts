@@ -53,6 +53,13 @@ export const SEARCH_PROVIDERS: SearchProvider[] = [
     }),
     results: openAiResults,
   },
+  {
+    capability: "appportsearch.search",
+    provider: "appport-search",
+    textKind: "search-snippet",
+    input: (q) => ({ q, sources: ["index", "web"], limit: 10 }),
+    results: appportSearchResults,
+  },
 ];
 
 export const providerOf = (capability: string | null) => SEARCH_PROVIDERS.find((p) => p.capability === capability) ?? null;
@@ -71,6 +78,29 @@ export function braveResults(output: unknown): SearchResult[] {
       url: x.url.slice(0, 1000),
       description: typeof x.description === "string" ? strip(x.description).slice(0, 2000) : "",
       ...(Array.isArray(x.extra_snippets) ? { extra: x.extra_snippets.filter((s): s is string => typeof s === "string").map((s) => strip(s).slice(0, 1000)).slice(0, 5) } : {}),
+    }];
+  });
+}
+
+/**
+ * AppPort Search's answer (`results[]`: title, url, description, source "index" or "web", labels). A result
+ * without an http(s) URL (an MCP server known only by its registry entry, say) is not a page research can cite,
+ * so it is left out. Its labels (verified, self-declared, unverified, provider-result) are kept beside the text.
+ */
+export function appportSearchResults(output: unknown): SearchResult[] {
+  const results = (output as { results?: unknown[] } | null)?.results;
+  if (!Array.isArray(results)) return [];
+  const seen = new Set<string>();
+  return results.flatMap((r) => {
+    const x = r as { title?: unknown; url?: unknown; description?: unknown; labels?: unknown; source?: unknown };
+    if (typeof x.url !== "string" || !/^https?:\/\//.test(x.url) || seen.has(x.url)) return [];
+    seen.add(x.url);
+    const labels = Array.isArray(x.labels) ? x.labels.filter((l): l is string => typeof l === "string").slice(0, 8) : [];
+    return [{
+      title: typeof x.title === "string" && x.title ? strip(x.title).slice(0, 300) : x.url,
+      url: x.url.slice(0, 1000),
+      description: typeof x.description === "string" ? strip(x.description).slice(0, 2000) : "",
+      ...(labels.length ? { extra: [`AppPort Search ${x.source === "web" ? "web result" : "index"}: ${labels.join(", ")}`] } : {}),
     }];
   });
 }
