@@ -149,13 +149,42 @@ try {
   });
 
   await check("Workspaces: a workspace (the sample one) and its conversations, inside Hub's shell", async () => {
-    await page.getByRole("link", { name: "Workspaces" }).first().click();
+    // Before there is a workspace, "Workspaces" is where one is made; once there is one, its channels are in the sidebar.
+    const entry = page.getByRole("link", { name: "Workspaces" }).first();
+    if (await entry.isVisible().catch(() => false)) await entry.click();
+    else await page.locator('[data-testid^="nav-ch-"]', { hasText: "general" }).first().click();
     const ws = main("workspaces").locator(".hub-mod-multiplayer");
     await ws.waitFor();
     const sample = page.locator('[data-testid="sample-workspace"]');
     if (await sample.isVisible().catch(() => false)) await sample.click();
     await ws.getByText("general", { exact: false }).first().waitFor({ timeout: 20000 });
     await shot("05-workspaces");
+  });
+
+  await check("Workspaces: one sidebar: the workspace's channels and screens are Hub's own entries, each an address", async () => {
+    await page.locator('[data-testid^="nav-ch-"]').first().waitFor({ timeout: 20000 });
+    assert.equal(await page.locator("nav").count(), 1, "exactly one navigation landmark");
+    assert.equal(await main("workspaces").locator(".sidebar, .topbar").count(), 0, "the workspace draws no sidebar or bar of its own");
+    // A channel: its address names it, it is marked current, and the conversation shows it.
+    const random = page.locator('[data-testid^="nav-ch-"]', { hasText: "random" }).first();
+    await random.click();
+    await page.waitForURL(/\/workspaces#\/c\//);
+    assert.equal(await random.getAttribute("aria-current"), "page");
+    await main("workspaces").locator(".conv-head", { hasText: "random" }).first().waitFor();
+    // A workspace screen from the sidebar, and back by reload: the address keeps it.
+    await page.locator('[data-testid="nav-people"]').click();
+    await page.waitForURL(/\/workspaces#\/members$/);
+    await main("workspaces").locator(".panel").waitFor();
+    await page.reload();
+    await main("workspaces").locator(".panel").waitFor({ timeout: 20000 });
+    assert.equal(await page.locator('[data-testid="nav-people"]').getAttribute("aria-current"), "page");
+    // The workspace's search sits in Hub's bar.
+    await page.locator('[data-testid="workspace-search"]').fill("launch");
+    await page.locator('[data-testid="workspace-search"]').press("Enter");
+    await page.waitForURL(/\/workspaces#\/search\/launch$/);
+    await shot("05b-one-sidebar");
+    await page.locator('[data-testid^="nav-ch-"]', { hasText: "general" }).first().click();
+    await page.waitForURL(/\/workspaces#\/c\//);
   });
 
   let started;
@@ -170,14 +199,14 @@ try {
     await shot("06-workspace-meeting-announced");
   });
 
-  await check("Workspaces: the workspace board opens in Canvas, the same board each time", async () => {
-    await main("workspaces").getByText("Workspace board").first().click();
+  await check("Workspaces: the workspace canvas opens in Canvas, the same one each time", async () => {
+    await page.locator('[data-testid="nav-canvas"]').click();
     await page.waitForURL(/\/w\//);
     const first = page.url();
     await page.locator('[data-collab-space-main="canvas"] [data-testid="work-toggle"]').waitFor();
-    await shot("07-workspace-board");
+    await shot("07-workspace-canvas");
     await page.goto(`${HUB}/workspaces`);
-    await main("workspaces").getByText("Workspace board").first().click();
+    await page.locator('[data-testid="nav-canvas"]').click();
     await page.waitForURL(/\/w\//);
     assert.equal(page.url(), first);
   });

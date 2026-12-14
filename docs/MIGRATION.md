@@ -51,6 +51,7 @@ What each Boundry product did, where it is in Hub now, and how it was verified. 
 | Workspaces (Multiplayer) | An agent acting for a person under an AuthBoundry delegation | Not migrated | Hub has one AuthBoundry application (My Work's); Multiplayer had no screen for granting it; without it the agent is refused |
 | Workspaces (Multiplayer) | EVE Foundry, the machine fleet, deploys | Not migrated | they need EVE's runtime and native machine binaries Hub does not ship; their code paths stay dormant |
 | Workspaces (Multiplayer) | Its own sign-in, shell, theme, Workplace link, operator Studio link | Superseded | Hub's sign-in, shell and navigation; operators use FeltKit's console |
+| Workspaces (Multiplayer) | Its own sidebar and top bar (workspace switcher, channels, direct messages, members, activity, search, account) | Superseded, tested | the same entries in Hub's one sidebar and bar, each an address; e2e "one sidebar" |
 | Workplace | navigation between products | Superseded | Hub's navigation; nothing to port |
 | EVE | orchestration | Platform authority | used, not migrated (layer C) |
 | AppBoundry | applications lifecycle for a person | Not migrated | person-level operations need AppBoundry's own session; organization-level operations would need a deploy credential and are not built |
@@ -61,7 +62,7 @@ What each Boundry product did, where it is in Hub now, and how it was verified. 
 | Workflow | Status | Evidence |
 | --- | --- | --- |
 | Meeting action item → your task (with provenance, idempotent) | Native, tested | `tests/workflows.test.ts`; e2e "workflow" |
-| A workspace's board: one Canvas board per workspace, for its people through their live membership | Native, tested | `tests/workspaces.test.ts`; e2e "workspace board" |
+| A workspace's shared canvas: one Canvas canvas per workspace, for its people through their live membership | Native, tested | `tests/workspaces.test.ts`; e2e "workspace canvas" |
 | Start a meeting from a conversation: its people invited, announced in it, reused while open | Native, tested | `tests/workspaces.test.ts`; e2e "Start meeting" |
 | Your commitments and action items on one page | Native, tested | e2e "Today" |
 | Commitment from organization work into My Work | Not built | |

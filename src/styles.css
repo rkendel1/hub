@@ -7,6 +7,14 @@
   .hub-account [data-testid="live"] { display: none; }
   .hub-account label[for="hub-identity"] { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .hub-account #hub-identity { max-width: 6.5rem; }
+  /* With a workspace, its switcher and search take a second row under the bar instead of being squeezed to nothing. */
+  .stack-shell__bar:has(.hub-workspace-switcher) { flex-wrap: wrap; }
+  .stack-shell__bar:has(.hub-workspace-switcher) .stack-shell__end { margin-inline-start: auto; }
+  .stack-shell__bar:has(.hub-workspace-switcher) .stack-shell__context { order: 1; flex: 0 1 auto; min-width: 0; }
+  .stack-shell__bar:has(.hub-workspace-switcher) .stack-shell__search { order: 1; flex: 1 1 8rem; max-width: none; }
+  .stack-shell__bar:has(.hub-workspace-switcher) .stack-shell__product-name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .hub-workspace-switcher, .hub-workspace-switcher > button { max-width: 100%; min-width: 0; }
+  .hub-workspace-switcher > button > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 }
 .hub-narrow { max-width: 28rem; margin-inline: auto; }
 .hub-section { margin-block: var(--stack-space-5); }

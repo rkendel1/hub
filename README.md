@@ -1,7 +1,7 @@
 # Boundry Hub
 
 One application for your work: your day, tasks and assistant (My Work), team workspaces with channels and direct
-messages (Workspaces), meetings, and shared boards (Canvas), behind one
+messages (Workspaces), meetings, and shared canvases (Canvas), behind one
 sign-in, one session and one navigation. Built with FeltKit. Each module keeps its own rules: every function checks
 the signed-in person's permission for that module, and the shell only arranges what the functions return.
 

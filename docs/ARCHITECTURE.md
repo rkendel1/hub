@@ -57,9 +57,9 @@ Workspaces are FeltKit tenants. In a session working in a workspace, FeltKit giv
 on every call; collections of the Workspaces module are scoped to the workspace, and no other module's data is.
 Multiplayer's conversation policy is FeltKit's `authorize` hook, applied to what is Multiplayer's only (its functions,
 its typing events, its agents' runs, its PersonalOS integration); every other module authorizes inside its functions.
-A workspace's Canvas board is reached through one grant whose holder is "the people of this workspace", honoured only
+A workspace's shared canvas (a Canvas canvas) is reached through one grant whose holder is "the people of this workspace", honoured only
 when the workflow issued it and only while the caller's session works in that workspace as a person, so removal from
-the workspace removes the board at once, with nothing to clean up.
+the workspace removes the canvas at once, with nothing to clean up.
 
 ### 5. Data: one store per deployment, one owner per collection
 
@@ -72,9 +72,20 @@ both provenance and idempotency. Evidence keeps each module's vocabulary (My Wor
 A meeting call (`/m/<code>`) takes the whole window: same application, same session, no shell around the video.
 A workspace (`/w/<ref>`) opens inside the shell and may be public: the workspace decides what a signed-out visitor sees.
 
+### 7. One navigation
+
+Hub draws the only sidebar and the only bar. The current workspace's channels and direct messages (with their unread
+and mention counts), and its own screens (canvas, people, invite, mentions, activity, settings), are entries in Hub's
+sidebar, under Hub's own destinations; its switcher and message search are in Hub's bar. Each entry is an address
+under `/workspaces`, and the Workspaces module opens whatever the address names, so every one of them can be
+reloaded, shared and reached with Back. Inside Hub the module draws no sidebar or bar of its own
+(`scripts/adapt-multiplayer.mjs`, step 7). The "Workspaces" entry is shown only while there is no workspace yet: it
+is where one is created or chosen. The workspace's shared canvas is a Canvas canvas, named "Workspace canvas".
+
 ## Addresses
 
-`/` Today · `/ask[/<conversation>]` · `/tasks` · `/workspaces[#/c/<conversation>]` · `/meetings`, `/meetings/<id>`, `/m/<code>[/recap[/<n>]]` ·
+`/` Today · `/ask[/<conversation>]` · `/tasks` · `/workspaces[#/c/<conversation> | #/members | #/activity | #/inbox |
+#/settings | #/account | #/new-channel | #/new-message | #/invite | #/canvas | #/search/<text>]` · `/meetings`, `/meetings/<id>`, `/m/<code>[/recap[/<n>]]` ·
 `/canvas`, `/w/<ref>/...`, `/invite` · `/approvals` · `/memory` · `/research` · `/projects` · `/files` · `/settings`.
 Old in-app links of My Work (`#/chat/<id>`, `#/tasks`, ...) land on the same screen. The workspace discovery and
 REST routes (`/.well-known/collab-space`, `/w/<ref>.json`, `/v1/`) are served by the module's component. A

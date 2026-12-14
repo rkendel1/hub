@@ -73,3 +73,40 @@ export function parseWorkplaceOrigin(value: string | undefined): string | null {
   if (url.protocol === "https:" || (url.protocol === "http:" && loopback)) return url.origin;
   return null;
 }
+
+/**
+ * Inside Hub, the workspace has no sidebar of its own: Hub's one sidebar lists the conversations and the workspace's
+ * screens, each at an address under /workspaces. This is what such an address's hash opens. A conversation stays
+ * #/c/<channelId> (the published address); the rest are the workspace's own screens and dialogs.
+ */
+export type WorkspaceLocation =
+  | { kind: "conversation"; channelId: string }
+  | { kind: "members" | "activity" | "inbox" | "settings" | "account" | "new-channel" | "new-message" | "invite" | "canvas" }
+  | { kind: "search"; q: string }
+  | null;
+
+const SCREENS = ["members", "activity", "inbox", "settings", "account", "new-channel", "new-message", "invite", "canvas"] as const;
+
+export function workspaceLocation(hash: string): WorkspaceLocation {
+  const channelId = channelFromHash(hash);
+  if (channelId) return { kind: "conversation", channelId };
+  const screen = /^#\/([a-z-]+)$/.exec(hash)?.[1];
+  if (screen && (SCREENS as readonly string[]).includes(screen)) return { kind: screen as (typeof SCREENS)[number] };
+  const search = /^#\/search\/(.+)$/.exec(hash)?.[1];
+  if (search) {
+    try {
+      const q = decodeURIComponent(search).trim();
+      if (q && q.length <= 200) return { kind: "search", q };
+    } catch {
+      return null;
+    }
+  }
+  return null;
+}
+
+/** The Hub address of a workspace location. */
+export function workspaceHref(where: NonNullable<WorkspaceLocation>): string {
+  if (where.kind === "conversation") return `/workspaces${conversationHash(where.channelId)}`;
+  if (where.kind === "search") return `/workspaces#/search/${encodeURIComponent(where.q)}`;
+  return `/workspaces#/${where.kind}`;
+}
