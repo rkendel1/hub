@@ -324,7 +324,7 @@ export default defineComponent((ctx) => {
     for (let attempt = 0; attempt < 3 && route.kind === "mutation" && isCommitRace(result.body); attempt++) result = await callAsCaller(request, route.kind, route.fn, args);
     if (!result.body?.ok) return send(response, result.status, result.body);
     const value = result.body.value;
-    const etag = /^(objects|sessions|decisions|commitments):/.test(route.fn) && typeof value?.revision === "number" && typeof value?.rid === "string" ? { etag: `"${value.revision}"` } : {};
+    const etag = /^canvas_(objects|sessions|decisions|commitments):/.test(route.fn) && typeof value?.revision === "number" && typeof value?.rid === "string" ? { etag: `"${value.revision}"` } : ({} as Record<string, string>);
     return send(response, method === "POST" ? 201 : 200, { ok: true, value }, etag);
   }
 
@@ -336,20 +336,21 @@ export default defineComponent((ctx) => {
         // A former origin: move the client to the same address on the current origin.
         if (config.origin && config.aliases.some((a) => a.replace(/^https?:\/\//, "") === host)) {
           response.writeHead(308, { location: `${config.origin}${url.pathname}${url.search}`, "cache-control": "no-store" });
-          return response.end();
+          response.end();
+          return;
         }
         if (url.pathname === "/.well-known/collab-space") {
           if ((request.method ?? "GET") !== "GET") return send(response, 405, { ok: false, error: { code: "METHOD_NOT_ALLOWED", message: "GET only." } });
           return send(response, 200, discoveryDocument(originFor(request)), { "cache-control": "public, max-age=300" });
         }
-        if (url.pathname.startsWith("/w/")) return await handleWorkspaceUrl(request, response, url);
+        if (url.pathname.startsWith("/w/")) { await handleWorkspaceUrl(request, response, url); return; }
         if (url.pathname === UI_DISCOVERY_PATH) {
           if ((request.method ?? "GET") !== "GET") return send(response, 405, { ok: false, error: { code: "METHOD_NOT_ALLOWED", message: "GET only." } });
           // The same document for every caller: the surfaces any member can open, no resource and no caller
           // detail. Filtering by the caller's capabilities is the protocol's (none is required by these surfaces).
           return send(response, 200, UI_DOCUMENT, { "cache-control": "no-store" });
         }
-        return await handleRest(request, response, url);
+        await handleRest(request, response, url);
       } catch (error) {
         ctx.log.error(`discovery edge: ${(error as Error).stack ?? error}`);
         if (!response.headersSent) send(response, 500, { ok: false, error: { code: "INTERNAL", message: "The edge could not complete the request." } });
