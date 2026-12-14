@@ -35,16 +35,19 @@ const who = (a: Actor) => (a ? (a.displayName ?? a.id) + (a.type === "agent" ? "
 const when = (t?: number | null) => (t ? new Date(t).toLocaleString() : "—");
 const label = (s: string) => s.replace("_", " ");
 /**
- * A lifecycle state. stack-ui 0.11.0 maps no Collab Space fields, so this is a label-only StatusIndicator (shown in
- * the neutral "unknown" tone). The mappings are proposed to stack-ui; see docs/STACK-UI.md.
+ * A lifecycle state, with stack-ui's tone and label for it (stack-ui 0.13.0 maps collab.session.status,
+ * collab.decision.status and collab.commitment.status). The values do not overlap between the three except
+ * "completed", which both mappings show the same way.
  */
-const State = ({ status, testid }: { status: string; testid?: string }) => <StatusIndicator label={label(status)} attrs={testid ? { "data-testid": testid } : undefined} />;
-/**
- * The browser's date inputs. stack-ui's TextField passes `type` through to the input, but 0.11.0's declarations list
- * only text-like types; the cast is recorded in docs/STACK-UI.md and retired when stack-ui declares date types.
- */
-const DATE = "date" as "text";
-const DATETIME = "datetime-local" as "text";
+const STATUS_FIELD: Record<string, string> = {
+  planned: "collab.session.status", active: "collab.session.status",
+  proposed: "collab.decision.status", accepted: "collab.decision.status", rejected: "collab.decision.status", superseded: "collab.decision.status",
+  open: "collab.commitment.status", in_progress: "collab.commitment.status", blocked: "collab.commitment.status", cancelled: "collab.commitment.status", completed: "collab.commitment.status",
+};
+const State = ({ status, testid }: { status: string; testid?: string }) =>
+  STATUS_FIELD[status]
+    ? <StatusIndicator field={STATUS_FIELD[status]} value={status} attrs={testid ? { "data-testid": testid } : undefined} />
+    : <StatusIndicator label={label(status)} attrs={testid ? { "data-testid": testid } : undefined} />;
 
 /** A mutation result that refused a stale revision: say so plainly; the live data already shows the current state. */
 function explain(e: unknown, onError: (e: unknown) => void, onInfo: (t: string) => void) {
@@ -187,7 +190,7 @@ function Sessions({ workspace, canvases, canWrite, open, onError }: Inner) {
         <Form label="Plan a session" submitLabel="Create session" onSubmit={() => void submit()} attrs={{ "data-testid": "session-form" }}>
           <h3>Plan a session</h3>
           <TextField id="session-title" label="Session title" placeholder="Q1 planning workshop" value={title} onChange={setTitle} required />
-          <TextField id="session-start" label="Scheduled start" type={DATETIME} value={start} onChange={setStart} />
+          <TextField id="session-start" label="Scheduled start" type="datetime-local" value={start} onChange={setStart} />
           <Checks id="session-canvases" legend="Canvases" options={canvases.map((c) => ({ id: c.rid, name: c.name }))} value={chosen} onChange={setChosen} />
           <Checks id="session-people" legend="Participants (you are included)" options={people.map((x) => ({ id: x.id, name: who(x) }))} value={who_} onChange={setWho} />
         </Form>
@@ -336,7 +339,7 @@ function CommitmentForm({ id, workspace, canWrite, session: fixed, decision, onD
       <h3>Add a commitment</h3>
       <TextField id={`${id}-title`} label="Commitment title" placeholder="What will be done" value={title} onChange={setTitle} required />
       <Select id={`${id}-assignee`} label="Assignee" value={assignee} onChange={setAssignee} options={[{ value: "", label: "Unassigned" }, ...people.map((x) => ({ value: x.id, label: who(x) }))]} />
-      <TextField id={`${id}-due`} label="Due date" type={DATE} value={due} onChange={setDue} />
+      <TextField id={`${id}-due`} label="Due date" type="date" value={due} onChange={setDue} />
       {!fixed && <SessionSelect id={`${id}-session`} workspaceRid={workspace.rid} value={session} onChange={setSession} />}
       <EvidencePicker id={`${id}-evidence`} workspaceRid={workspace.rid} value={refs} onChange={setRefs} />
     </Form>
@@ -678,7 +681,7 @@ function CommitmentDetail({ rid, workspace, canWrite, wref, open, onError, onInf
           </div>
           <div className="collab-space-row">
             <Select id="commitment-reassign" label="Reassign" value={c.assignee?.id ?? ""} onChange={(v) => void assign({ rid, baseRevision: c.revision, assignee: v || null }).catch((err) => explain(err, onError, onInfo))} options={assignees} />
-            <TextField id="commitment-due" label="Change due date" type={DATE} value={c.dueDate ?? ""} onChange={(v) => void update({ rid, baseRevision: c.revision, dueDate: v || null }).catch((err) => explain(err, onError, onInfo))} />
+            <TextField id="commitment-due" label="Change due date" type="date" value={c.dueDate ?? ""} onChange={(v) => void update({ rid, baseRevision: c.revision, dueDate: v || null }).catch((err) => explain(err, onError, onInfo))} />
           </div>
         </div>
       )}

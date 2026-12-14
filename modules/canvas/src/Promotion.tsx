@@ -19,8 +19,7 @@ const when = (t?: number | null) => (t ? new Date(t).toLocaleString() : "—");
 const SOURCE_NAME: Record<string, string> = { meetings: "Meetings" };
 /**
  * What the last read of the source found. "Unavailable" is not "inaccessible": one is the network, one is a refusal.
- * Label-only StatusIndicators, as for the lifecycle states (Work.tsx): stack-ui 0.11.0 maps no Collab Space fields.
- * The tones are proposed to stack-ui as collab.source.standing and collab.consumer.state (docs/STACK-UI.md).
+ * Tones from stack-ui's collab.source.standing mapping (0.13.0); the labels here say a little more than its defaults.
  */
 const STANDING: Record<string, { label: string; detail: string }> = {
   current: { label: "Source unchanged", detail: "The source still says what it said when this was promoted." },
@@ -74,7 +73,7 @@ export function OriginPanel({ rid, origin, onError }: { rid: string; origin: Ori
       <p className="collab-space-hint">This workspace holds a reference to a decision {name} owns, and the evidence chosen at promotion. Accepting or rejecting it here changes nothing in {name}, and grants no access to it.</p>
       <MetadataList items={items} />
       <div className="collab-space-row" data-testid="source-check" data-standing={last?.standing ?? "unchecked"}>
-        {s ? <StatusIndicator label={s.label} /> : <StatusIndicator label="Not re-read since promotion" />}
+        {s ? <StatusIndicator field="collab.source.standing" value={last!.standing} label={s.label} /> : <StatusIndicator label="Not re-read since promotion" />}
         {last && <FreshnessLabel freshness="cached" asOf={last.at} source={`read by ${who(last.by)}`} />}
         <Button label={check.running ? `Reading ${name}…` : `Read ${name} again`} disabled={check.running} onClick={() => void check.run({ rid }).catch(onError)} />
       </div>
@@ -114,7 +113,7 @@ export function Consumers({ rid }: { rid: string }) {
               {c.application.id}@{c.application.version}
             </strong>{" "}
             {c.resource.label ? `“${c.resource.label}”` : ""} <ResourceIdentity kind={c.resource.type} id={c.resource.id} length={c.resource.id.length} /> — as {who(c.principal)}, read revision {c.observedRevision} ({c.observedStatus}){c.processing ? `, ${c.processing}` : ""}, last {when(c.lastAt)}{" "}
-            {c.stale ? <StatusIndicator label="Stale: the decision moved since this product read it" /> : <StatusIndicator label="Current" />}
+            <StatusIndicator field="collab.consumer.state" value={c.stale ? "stale" : "current"} label={c.stale ? "Stale: the decision moved since this product read it" : "Current"} />
           </li>
         ))}
       </ul>

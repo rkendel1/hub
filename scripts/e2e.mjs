@@ -197,6 +197,11 @@ try {
     await page.getByRole("button", { name: /Hub menu/i }).click();
     await page.getByRole("link", { name: "Approvals" }).click();
     await main("approvals").waitFor();
+    // The drawer closes after choosing, and nothing is wider than the screen.
+    await page.waitForFunction(() => document.querySelector('[aria-label*="Hub menu" i]')?.getAttribute("aria-expanded") !== "true");
+    await page.waitForTimeout(400); // the drawer's closing animation, so the screenshot shows the page
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    assert.ok(overflow <= 0, `the page is ${overflow}px wider than a 390px screen`);
     await shot("06-narrow");
     await page.setViewportSize({ width: 1280, height: 900 });
   });

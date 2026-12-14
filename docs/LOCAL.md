@@ -18,3 +18,10 @@ PORT_REPOSITORY=rkendel1/meetings node scripts/port-module.mjs meetings <checkou
 ```bash
 ./scripts/adapt-meetings.sh
 ```
+
+## One FeltDB runtime
+
+Hub depends on `@feltdb/core` directly, at the version FeltKit uses, so the application and FeltKit share one copy.
+`feltkit dev` still warns about a second copy under `@authboundry/core`: AuthBoundry's published package pins its own
+FeltDB (0.22.0) for its local authority. That copy is AuthBoundry's own and does not hold Hub's data; the warning goes
+away when an AuthBoundry release shares the application's FeltDB.
