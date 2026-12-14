@@ -10,9 +10,10 @@
  *   - renames the product's functions: module "tasks" becomes "<module>_tasks" (function names "tasks:list" and
  *     generated-API references api.tasks.* follow);
  *   - renames the product's collections to "<module>_<name>", so modules never share a collection by accident;
- *   - prefixes the product's own permissions in `access: "..."` with "<module>." (FeltKit's built-in permissions,
- *     "public" and "authenticated" are left alone), so one module's role grants never open another module's
- *     functions;
+ *   - prefixes the product's own permissions with "<module>." where they are declared (`access`, `send`, `receive`)
+ *     and where code checks them by name (`ctx.auth.has("...")`, `session.permissions.includes("...")`);
+ *     FeltKit's built-in permissions, "public" and "authenticated" are left alone, so one module's role grants
+ *     never open another module's functions;
  *   - writes feltkit/<module>_<file>.ts, a one-line entry per backend module (FeltKit loads feltkit/ only);
  *   - records the source, the commit and every file in modules/<module>/SOURCE.json.
  *
@@ -49,14 +50,16 @@ const copy = (from, to) => { mkdirSync(dirname(to), { recursive: true }); cpSync
 
 if (existsSync(target)) rmSync(target, { recursive: true });
 for (const f of backend) copy(join(source, "feltkit", f), join(target, "server", f));
-for (const sub of ["shared", "src", "components"]) for (const p of walk(join(source, sub))) copy(p, join(target, sub, relative(join(source, sub), p)));
+for (const sub of ["shared", "src", "components", "extension/src"]) for (const p of walk(join(source, sub))) copy(p, join(target, sub, relative(join(source, sub), p)));
 for (const p of walk(join(source, "tests"))) if (/\.test\.[mc]?[jt]sx?$/.test(p) || p.includes(`${sep}fixtures${sep}`) || /tests[\\/]_[^\\/]+\.ts$/.test(p)) copy(p, join(target, "tests", relative(join(source, "tests"), p)));
 for (const extra of ["demo.json"]) if (existsSync(join(source, extra))) copy(join(source, extra), join(target, extra));
 
 // Permissions used by the product's functions.
 const permissions = new Set();
 for (const f of backend) for (const m of readFileSync(join(source, "feltkit", f), "utf8").matchAll(/\b(?:access|send|receive):\s*"([a-zA-Z0-9_.*-]+)"/g)) permissions.add(m[1]);
-const own = (p) => p !== "public" && p !== "authenticated" && !BUILTIN.has(p.split(".")[0]);
+/** Permission checks by name, in the backend and the UI: `auth.has("x")`, `auth.has?.("x")`, `permissions?.includes("x")`. */
+const CHECK = /(\bauth\.(?:has|require)(?:\?\.)?\(\s*|\bpermissions(?:\?\.|\.)includes\(\s*)"([a-zA-Z0-9_.*-]+)"/g;
+const own = (p) => p.includes(".") && !BUILTIN.has(p.split(".")[0]);
 
 const generated = join(hub, "feltkit", "_generated", "api.js");
 const alt = fnModules.join("|");
@@ -72,6 +75,7 @@ for (const rel of files) {
     if (!r.startsWith(".")) r = `./${r}`;
     return `${q}${r}${q}`;
   });
+  if (server) text = text.replace(/(["'])\.\/_generated\/api(\.js)?\1/g, (_m, q) => `${q}${relative(dirname(path), generated).split(sep).join("/")}${q}`);
   text = text.replace(/(["'])((?:\.\.\/)+)feltkit\/(?!_generated)/g, (_m, q, ups) => `${q}${ups}server/`);
   if (alt) {
     // Function names: "tasks:list" -> "mywork_tasks:list" (quoted, also inside template literals' fixed text).
@@ -82,8 +86,10 @@ for (const rel of files) {
   if (server && rel === `server${sep}app.ts`) text = adaptApp(text);
   if (server) {
     text = text.replace(/\b(app\.(?:collection|presence|auditTrail)\(\s*)"([A-Za-z0-9_.-]+)"/g, (_m, head, name) => { renamedCollections.push(name); return `${head}"${moduleName}_${name}"`; });
+    text = text.replace(/\b(s\.ref\(\s*)"([A-Za-z0-9_.-]+)"/g, (_m, head, name) => `${head}"${moduleName}_${name}"`);
     text = text.replace(/(\b(?:access|send|receive):\s*)"([a-zA-Z0-9_.*-]+)"/g, (m, head, p) => (permissions.has(p) && own(p) ? `${head}"${moduleName}.${p}"` : m));
   }
+  if (!rel.startsWith(`tests${sep}`)) text = text.replace(CHECK, (m, head, p) => (own(p) ? (permissions.add(p), `${head}"${moduleName}.${p}"`) : m));
   writeFileSync(path, text);
 }
 
