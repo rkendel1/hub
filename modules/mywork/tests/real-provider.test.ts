@@ -26,7 +26,7 @@ const REAL = process.env.ANTHROPIC_API_KEY
 test("real model: the acceptance conversation", { skip: REAL ? false : "no ANTHROPIC_API_KEY, AI_GATEWAY_API_KEY or OPENAI_API_KEY", timeout: 120_000 }, async () => {
   process.env[REAL!.variable] = REAL!.key;
   const t = await createTestApp();
-  const ada = { id: "ada", type: "user" as const, roles: ["owner", "admin"] };
+  const ada = { id: "ada", type: "user" as const, roles: ["member", "admin"] };
   try {
     await t.runtime.services.asPrincipal(ada as never, (v) => t.runtime.services.intelligence!.set({ ...t.runtime.services.scope, ...REAL!.selection }, v));
     const clock = clockFor(ZONE);
@@ -34,7 +34,7 @@ test("real model: the acceptance conversation", { skip: REAL ? false : "no ANTHR
     await t.as("ada").mutation(api.mywork_tasks.create, { title: "Water the plants" });
     const deltas: string[] = [];
     const out = await t.as("ada").action(api.mywork_turn.turn, { text: "Remind me to follow up with John tomorrow at 10am, and tell me what else I should prioritize.", clientId: "real-acceptance-1" }, { context: { timeZone: ZONE, locale: "en-US" }, onEvent: (e) => e.type === "delta" && deltas.push(String(e.text)) });
-    assert.equal(out.mode, "model", out.reason);
+    assert.equal(out.mode, "model", out.reason ?? "");
     const reply = (await t.as("ada").query(api.mywork_conversations.messagesOf, { conversationId: out.conversationId })).at(-1)!;
     console.log(`  reply (${reply.agent!.model}, ${deltas.length} deltas): ${reply.text.replace(/\n+/g, " ")}`);
     assert.ok(deltas.length > 1, "the reply streamed in pieces");

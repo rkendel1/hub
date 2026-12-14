@@ -41,9 +41,9 @@ async function settle(t: TestApp, max = 200) {
   const jobs = (t.runtime.services as any).jobs;
   for (let i = 0; i < max; i++) {
     await t.runtime.runServices();
-    const due = (await jobs.listJobs("personalos")).filter((j: any) => ["queued", "scheduled", "pending"].includes(j.status) && (j.type === "invocation.process" || j.type === "research.step"));
+    const due = (await jobs.listJobs("boundry-hub")).filter((j: any) => ["queued", "scheduled", "pending"].includes(j.status) && (j.type === "invocation.process" || j.type === "research.step"));
     if (!due.length) return;
-    for (const j of due) await jobs.executeJob("personalos", j.id, "test-worker");
+    for (const j of due) await jobs.executeJob("boundry-hub", j.id, "test-worker");
   }
   throw new Error("jobs did not settle");
 }
@@ -254,7 +254,7 @@ test("revoking the delegation mid-run stops the next step; what was found is kep
     const jobs = (t.runtime.services as any).jobs;
     // The invocation runs (allowed) and hands the work to research; then Ada revokes her delegation.
     await t.runtime.runServices();
-    for (const j of (await jobs.listJobs("personalos")).filter((x: any) => x.type === "invocation.process")) await jobs.executeJob("personalos", j.id, "test-worker");
+    for (const j of (await jobs.listJobs("boundry-hub")).filter((x: any) => x.type === "invocation.process")) await jobs.executeJob("boundry-hub", j.id, "test-worker");
     assert.equal((await get(t, "ada", e.invocationId)).invocation.state, "processing");
     authority.revoke("ada");
     await settle(t);
@@ -277,7 +277,7 @@ test("an authority that cannot answer is retried, and after a few tries the invo
     const jobs = (t.runtime.services as any).jobs;
     for (let i = 0; i < 6; i++) {
       await t.runtime.runServices();
-      for (const j of (await jobs.listJobs("personalos")).filter((x: any) => x.type === "invocation.process")) await jobs.executeJob("personalos", j.id, "test-worker").catch(() => false);
+      for (const j of (await jobs.listJobs("boundry-hub")).filter((x: any) => x.type === "invocation.process")) await jobs.executeJob("boundry-hub", j.id, "test-worker").catch(() => false);
     }
     const { invocation } = await get(t, "ada", e.invocationId);
     assert.deepEqual([invocation.state, invocation.error.code], ["failed", "UNAVAILABLE"]);
@@ -330,7 +330,7 @@ test("with a model: it plans to assess the shared organization (no search), and 
   const model = await startStreamingModel();
   authority.grant("ada");
   const t = await fresh();
-  const ada = { id: "ada", type: "user" as const, roles: ["owner", "admin"] };
+  const ada = { id: "ada", type: "user" as const, roles: ["member", "admin"] };
   try {
     await t.runtime.services.asPrincipal(ada as never, (v) => t.runtime.services.intelligence!.set({ ...t.runtime.services.scope, provider: "ollama", model: "loop", endpoint: `${model.url}/v1` }, v));
     const json = (v: unknown) => ({ text: [JSON.stringify(v)] });
@@ -357,7 +357,7 @@ test("a share the model judged to be \"keep it\" is a suggested (inferred) note 
   const model = await startStreamingModel();
   authority.grant("ada");
   const t = await fresh();
-  const ada = { id: "ada", type: "user" as const, roles: ["owner", "admin"] };
+  const ada = { id: "ada", type: "user" as const, roles: ["member", "admin"] };
   try {
     await t.runtime.services.asPrincipal(ada as never, (v) => t.runtime.services.intelligence!.set({ ...t.runtime.services.scope, provider: "ollama", model: "loop", endpoint: `${model.url}/v1` }, v));
     model.scripts.push({ text: [JSON.stringify({ intent: "save", reason: "they seem to want it kept" })] });

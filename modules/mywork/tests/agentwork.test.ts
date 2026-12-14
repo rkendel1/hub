@@ -106,8 +106,8 @@ const disconnect = () => {
 /** Run every follow-up of agent work now, whenever it was scheduled for. */
 async function followNow(t: TestApp) {
   const jobs = (t.runtime.services as any).jobs;
-  for (const j of (await jobs.listJobs("personalos")).filter((j: any) => j.type === "anywhere.follow" && !["completed", "succeeded", "failed", "cancelled", "dead"].includes(j.status)))
-    await jobs.executeJob("personalos", j.id, "test-worker");
+  for (const j of (await jobs.listJobs("boundry-hub")).filter((j: any) => j.type === "anywhere.follow" && !["completed", "succeeded", "failed", "cancelled", "dead"].includes(j.status)))
+    await jobs.executeJob("boundry-hub", j.id, "test-worker");
   await (t.runtime as any).settleAgents();
 }
 
@@ -116,9 +116,9 @@ async function settle(t: TestApp) {
   for (let i = 0; i < 50; i++) {
     await (t.runtime as any).settleAgents();
     await t.runtime.runServices();
-    const due = (await jobs.listJobs("personalos")).filter((j: any) => ["queued", "pending"].includes(j.status) && j.type === "anywhere.follow");
+    const due = (await jobs.listJobs("boundry-hub")).filter((j: any) => ["queued", "pending"].includes(j.status) && j.type === "anywhere.follow");
     if (!due.length) return;
-    for (const j of due) await jobs.executeJob("personalos", j.id, "test-worker");
+    for (const j of due) await jobs.executeJob("boundry-hub", j.id, "test-worker");
   }
 }
 

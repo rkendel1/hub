@@ -37,7 +37,7 @@ export function href(route: Route): string {
   if (route.page === "call") return `/m/${route.code}`;
   if (route.page === "recap") return `/m/${route.code}/recap${route.call ? `/${route.call}` : ""}`;
   if (route.page === "meeting") return `/meetings/${encodeURIComponent(route.id)}`;
-  return "/";
+  return "/meetings";
 }
 
 export function navigate(route: Route) {

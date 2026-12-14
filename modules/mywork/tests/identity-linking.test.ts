@@ -330,14 +330,14 @@ test("audit: each step is recorded with its actor; no code or digest is ever in 
   await settle(t);
   await t.as("ada").mutation(api.mywork_links.revoke, { id });
   await settle(t);
-  const trail = (await (t.runtime as any).auditTrail()).filter((r: any) => /^(links|interactions):/.test(r.function) || r.principal?.id === "personalos-identity");
+  const trail = (await (t.runtime as any).auditTrail()).filter((r: any) => /^mywork_(links|interactions):/.test(r.function) || r.principal?.id === "personalos-identity");
   const steps = trail.map((r: any) => [r.function, r.principal?.id]);
   for (const step of [["mywork_links:start", "ada"], ["mywork_interactions:receive", "multiplayer"], ["mywork_links:confirm", "ada"], ["mywork_links:revoke", "ada"]]) {
     assert.ok(steps.some((s: string[]) => s[0] === step[0] && s[1] === step[1]), `missing ${step.join(" by ")} in ${JSON.stringify(steps)}`);
   }
   assert.equal(trail.filter((r: any) => r.principal?.id === "personalos-identity").length >= 2, true, "the identity agent's writes (link, revoke) are recorded as its own");
   // The refused attempt is kept: its own committed interaction record, delivered by the bridge.
-  const receipts = trail.filter((r: any) => r.function === "mywork_interactions:receive" && r.writes.some((w: any) => w.collection === "interactions" && w.op === "insert"));
+  const receipts = trail.filter((r: any) => r.function === "mywork_interactions:receive" && r.writes.some((w: any) => w.collection === "mywork_interactions" && w.op === "insert"));
   assert.equal(receipts.length, 2, "the presentation and the refused attempt each left a record");
   const digest = await hex(code.replace("-", ""));
   const everything = JSON.stringify(trail) + JSON.stringify(await resolver.admin.history((await refsFor("sam"))[0]!.ref));

@@ -39,9 +39,9 @@ async function settle(t: TestApp) {
   const jobs = (t.runtime.services as any).jobs;
   for (let i = 0; i < 200; i++) {
     await t.runtime.runServices();
-    const due = (await jobs.listJobs("personalos")).filter((j: any) => ["queued", "scheduled", "pending"].includes(j.status));
+    const due = (await jobs.listJobs("boundry-hub")).filter((j: any) => ["queued", "scheduled", "pending"].includes(j.status));
     if (!due.length) return;
-    for (const j of due) await jobs.executeJob("personalos", j.id, "test-worker");
+    for (const j of due) await jobs.executeJob("boundry-hub", j.id, "test-worker");
   }
 }
 async function fresh() {
@@ -193,7 +193,7 @@ test("authority at execution: no delegation, refused when it runs; revoked mid-r
     await t.as("ada").mutation(api.mywork_invocations.submit, { envelope: e });
     const jobs = (t.runtime.services as any).jobs;
     await t.runtime.runServices();
-    for (const j of (await jobs.listJobs("personalos")).filter((x: any) => x.type === "invocation.process" && ["queued", "scheduled", "pending"].includes(x.status))) await jobs.executeJob("personalos", j.id, "test-worker");
+    for (const j of (await jobs.listJobs("boundry-hub")).filter((x: any) => x.type === "invocation.process" && ["queued", "scheduled", "pending"].includes(x.status))) await jobs.executeJob("boundry-hub", j.id, "test-worker");
     authority.revoke("ada");
     await settle(t);
     const { invocation } = await get(t, "ada", e.invocationId);

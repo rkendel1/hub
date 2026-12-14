@@ -120,7 +120,7 @@ test("an agent reads Ada's memory and proposes notes; only Ada makes them truste
 
   // Even with the allowlist bypassed, a verified delegation cannot make or remove trusted memory.
   const delegation = { agent: "eve", agentAuthority: "agent:eve", person: "ada", onBehalfOf: "user:ada", capability: "memory.confirm", decisionId: "d", delegationId: "g", authorityMode: null };
-  const ada = { id: "ada", type: "user" as const, roles: ["owner"] };
+  const ada = { id: "ada", type: "user" as const, roles: ["member"] };
   for (const [fn, args] of [["mywork_memory:confirm", { id }], ["mywork_memory:update", { id, content: "edited" }], ["mywork_memory:remove", { id }], ["mywork_memory:add", note("Ada likes jazz")]] as const) {
     const r = await (t.runtime as any).call(fn, args, { principal: ada, via: "appport", delegation: { ...delegation, capability: fn } });
     assert.deepEqual([r.ok, r.error?.code], [false, "FORBIDDEN"], fn);

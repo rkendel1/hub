@@ -49,7 +49,7 @@ test("people start, share and end a call; the recap keeps attendance and the tim
     assert.deepEqual(recap.attendance.map((x: any) => x.principalId), ["ada", "grace"]);
     assert.deepEqual(
       recap.entries.map((e: any) => `${e.kind}:${e.text}`),
-      ["system:Ada Lovelace joined", "system:Grace Hopper joined", "meetings_chat:hi all", "caption:good morning", "reaction:🎉", "system:Grace Hopper left", "system:Ada Lovelace left"],
+      ["system:Ada Lovelace joined", "system:Grace Hopper joined", "chat:hi all", "caption:good morning", "reaction:🎉", "system:Grace Hopper left", "system:Ada Lovelace left"],
     );
     assert.deepEqual(recap.entries.map((e: any) => e.seq), [1, 2, 3, 4, 5, 6, 7]);
 

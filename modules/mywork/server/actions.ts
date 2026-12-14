@@ -8,7 +8,7 @@ export const list = app.query({
   access: "mywork.actions.read",
   args: { status: s.optional(s.enum(["proposed", "succeeded", "failed", "rejected"] as const)), limit: s.optional(s.number()) },
   returns: s.array(s.doc(actions)),
-  capability: { name: "actions.list", description: "The action log: what the assistant did or proposed, with outcome and evidence." },
+  capability: { name: "assistant.actions.list", description: "The action log: what the assistant did or proposed, with outcome and evidence." },
   handler: async (ctx, { status, limit }) => {
     const rows = await ctx.db.find(actions, { owner: ops.me(ctx), ...(status ? { status } : {}) }, { orderBy: [{ field: "seq", direction: "desc" }], limit: Math.min(limit ?? 200, 500) });
     // A proposal is approved by its digest; one made before digests were stored gets it computed here.

@@ -81,10 +81,10 @@ test("DoD 5-6: a reminder from chat becomes a task with evidence, and fires thro
     // The reminder is a real AppPort Services job, queued after commit to run at that time as Ada.
     await t.runtime.runServices(); // performs the after-commit outbox
     const jobs = (t.runtime.services as any).jobs;
-    const [job] = await jobs.listJobs("personalos");
+    const [job] = await jobs.listJobs("boundry-hub");
     assert.deepEqual([job.type, job.status, job.runAt, job.payload, job.principal.principalId], ["reminder.fire", "scheduled", new Date(task!.remindAt!).toISOString(), { taskId: task!.id, remindAt: task!.remindAt }, "ada"]);
     // Run it now through the services worker path (the clock cannot be advanced to tomorrow).
-    assert.equal(await jobs.executeJob("personalos", job.id, "test-worker"), true);
+    assert.equal(await jobs.executeJob("boundry-hub", job.id, "test-worker"), true);
     await t.runtime.runServices();
     const inbox = await t.as("ada").query(api.mywork_inbox.list, {});
     assert.deepEqual(inbox.map((n) => [n.type, n.title]), [["reminder.due", "Follow up with John"]]);
@@ -166,7 +166,7 @@ test("DoD 9: destructive requests are proposed, wait for approval, and the log s
     assert.match((await reply(t, conversationId)).text, /approve it below/);
 
     // An agent holding the permission can only propose approval; a person approves.
-    const bot = t.as({ id: "ada", type: "agent", roles: ["owner"] });
+    const bot = t.as({ id: "ada", type: "agent", roles: ["member"] });
     await assert.rejects(bot.mutation(api.mywork_actions.approve, { id: proposal!.id, digest: await digestFor(t, proposal!.id) }));
     proposal = await t.as("ada").mutation(api.mywork_actions.approve, { id: proposal!.id, digest: await digestFor(t, proposal!.id) });
     assert.equal(proposal!.status, "succeeded");
@@ -244,9 +244,9 @@ test("scheduled check-in: a real job posts the briefing into its own thread, not
     assert.ok(checkinAt! > Date.now() && checkinAt! - Date.now() <= 86_400_000);
     await t.runtime.runServices();
     const jobs = (t.runtime.services as any).jobs;
-    const job = (await jobs.listJobs("personalos")).find((j: any) => j.type === "checkin.fire");
+    const job = (await jobs.listJobs("boundry-hub")).find((j: any) => j.type === "checkin.fire");
     assert.deepEqual([job.status, job.runAt, job.principal.principalId], ["scheduled", new Date(checkinAt!).toISOString(), "ada"]);
-    assert.equal(await jobs.executeJob("personalos", job.id, "test-worker"), true);
+    assert.equal(await jobs.executeJob("boundry-hub", job.id, "test-worker"), true);
     await t.runtime.runServices();
 
     const [conversation] = await ada.query(api.mywork_conversations.list);
@@ -254,7 +254,7 @@ test("scheduled check-in: a real job posts the briefing into its own thread, not
     const [msg] = await ada.query(api.mywork_conversations.messagesOf, { conversationId: conversation!.id });
     assert.match(msg!.text, /Ship the release \(overdue since/);
     assert.deepEqual((await ada.query(api.mywork_inbox.list, {})).map((n) => n.type), ["checkin.daily"]);
-    const next = (await jobs.listJobs("personalos")).filter((j: any) => j.type === "checkin.fire" && j.status === "scheduled");
+    const next = (await jobs.listJobs("boundry-hub")).filter((j: any) => j.type === "checkin.fire" && j.status === "scheduled");
     assert.deepEqual(next.map((j: any) => j.runAt), [new Date(checkinAt! + 86_400_000).toISOString()], "tomorrow's is queued");
     // Turning it off makes the queued run a no-op.
     await ada.mutation(api.mywork_checkins.configure, { time: null, tzOffset: TZ });
@@ -304,16 +304,16 @@ test("weekly review: a real job posts the look back and ahead into its own threa
     assert.equal(new Date(reviewAt! - TZ * 60_000).getUTCDay(), 0, "a Sunday in the owner's calendar");
     await t.runtime.runServices();
     const jobs = (t.runtime.services as any).jobs;
-    const job = (await jobs.listJobs("personalos")).find((j: any) => j.type === "review.fire");
+    const job = (await jobs.listJobs("boundry-hub")).find((j: any) => j.type === "review.fire");
     assert.deepEqual([job.status, job.runAt, job.principal.principalId], ["scheduled", new Date(reviewAt!).toISOString(), "ada"]);
-    assert.equal(await jobs.executeJob("personalos", job.id, "test-worker"), true);
+    assert.equal(await jobs.executeJob("boundry-hub", job.id, "test-worker"), true);
     const [conversation] = await ada.query(api.mywork_conversations.list);
     assert.equal(conversation!.title, "Weekly review");
     const [msg] = await ada.query(api.mywork_conversations.messagesOf, { conversationId: conversation!.id });
     assert.match(msg!.text, /Done this week \(1\)[\s\S]*File expenses/);
     assert.match(msg!.text, /Ship the release/);
     assert.deepEqual((await ada.query(api.mywork_inbox.list, {})).map((n) => n.type), ["review.weekly"]);
-    const next = (await jobs.listJobs("personalos")).filter((j: any) => j.type === "review.fire" && j.status === "scheduled");
+    const next = (await jobs.listJobs("boundry-hub")).filter((j: any) => j.type === "review.fire" && j.status === "scheduled");
     assert.deepEqual(next.map((j: any) => j.runAt), [new Date(reviewAt! + 7 * 86_400_000).toISOString()]);
     await ada.mutation(api.mywork_weekly.configure, { day: null, time: "18:00", tzOffset: TZ });
     assert.deepEqual(await ada.mutation(api.mywork_weekly.fire, { reviewAt: reviewAt! + 7 * 86_400_000 }), { sent: false });
@@ -350,7 +350,7 @@ test("approval binds to the proposal shown: another proposal's digest or a forge
     assert.deepEqual((await t.as("ada").query(api.mywork_tasks.list, {})).map((x) => x.title), ["Renew passport"], "exactly the approved one ran");
 
     // A proposal stored before digests existed: actions:list computes its digest, and approving with it works.
-    const raw = t.runtime.instance.handle("app").collection("actions");
+    const raw = t.runtime.instance.handle("app").collection("mywork_actions");
     await raw.update(passport.id, { digest: undefined });
     assert.equal(((await raw.find({})) as Array<{ id: string; digest?: string }>).find((a) => a.id === passport.id)?.digest, undefined, "precondition: no stored digest");
     const listed = (await t.as("ada").query(api.mywork_actions.list, { status: "proposed" })).find((a) => a.id === passport.id)!;

@@ -33,7 +33,7 @@ function skipReason(): string | false {
 const SKIP = skipReason();
 const KEY = "brave_test_key_0123456789abcdef";
 const EVE = { id: "eve", type: "agent" as const, roles: ["agent"] };
-const ADA = { id: "ada", type: "user" as const, roles: ["owner"] };
+const ADA = { id: "ada", type: "user" as const, roles: ["member"] };
 const RESULTS = [
   { url: "https://www.acme-ops.com/", title: "Acme Ops | Internal tools", description: "Acme Ops builds internal tools in TypeScript for operations teams." },
   { url: "https://brightpipe.io/", title: "Brightpipe", description: "Brightpipe ships agent-ready applications." },
@@ -97,11 +97,11 @@ async function settle(limit = 200) {
   let ran = 0;
   for (let i = 0; i < 300 && ran < limit; i++) {
     await t.runtime.runServices();
-    const due = (await jobs.listJobs("personalos")).filter((j: any) => j.type === "research.step" && ["queued", "scheduled", "pending"].includes(j.status));
+    const due = (await jobs.listJobs("boundry-hub")).filter((j: any) => j.type === "research.step" && ["queued", "scheduled", "pending"].includes(j.status));
     if (!due.length) return ran;
     for (const j of due) {
       if (ran >= limit) break;
-      await jobs.executeJob("personalos", j.id, "test-worker");
+      await jobs.executeJob("boundry-hub", j.id, "test-worker");
       ran += 1;
     }
   }

@@ -14,7 +14,7 @@ import { gmailMessage, startGoogleStub, type GoogleStub } from "./fixtures/googl
 import { startStreamingModel } from "./fixtures/streaming-model.js";
 
 const ZONE = "America/New_York";
-const ADA = { id: "ada", type: "user" as const, roles: ["owner", "admin"] };
+const ADA = { id: "ada", type: "user" as const, roles: ["member", "admin"] };
 let google: GoogleStub;
 before(async () => {
   delete process.env.AUTHBOUNDRY_URL;
@@ -34,9 +34,9 @@ async function deliver(t: TestApp) {
   const jobs = (t.runtime.services as any).jobs;
   for (let i = 0; i < 20; i++) {
     await t.runtime.runServices();
-    const due = (await jobs.listJobs("personalos")).filter((j: any) => ["queued", "pending"].includes(j.status) && j.type === "outbox.deliver");
+    const due = (await jobs.listJobs("boundry-hub")).filter((j: any) => ["queued", "pending"].includes(j.status) && j.type === "outbox.deliver");
     if (!due.length) return;
-    for (const j of due) await jobs.executeJob("personalos", j.id, "test-worker");
+    for (const j of due) await jobs.executeJob("boundry-hub", j.id, "test-worker");
   }
 }
 const outboxOf = async (t: TestApp, who: string) => t.as(who).query(api.mywork_outbox.list, {});

@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-const root = join(import.meta.dirname, "..");
+const root = join(import.meta.dirname, "..", "..", "..");
 
 test("stack-ui is one published release, pinned, from the registry", () => {
   const manifest = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));

@@ -115,7 +115,7 @@ test("an agent manages Ada's tasks, reminders and briefing only as each capabili
   assert.equal(again.output.id, task.id);
   assert.equal((await tasksOf("ada")).filter((x) => x.title === "Call the dentist").length, 1);
   await (t.runtime as any).runServices();
-  const reminderJobs = (await jobs().listJobs("personalos")).filter((j: any) => j.type === "reminder.fire" && j.payload.taskId === task.id);
+  const reminderJobs = (await jobs().listJobs("boundry-hub")).filter((j: any) => j.type === "reminder.fire" && j.payload.taskId === task.id);
   assert.equal(reminderJobs.length, 1, "one reminder job");
   assert.deepEqual([reminderJobs[0].status, reminderJobs[0].principal.principalId, reminderJobs[0].runAt], ["scheduled", "ada", new Date(task.remindAt).toISOString()], "queued as Ada, owned by Anywhere Aide");
   await refused(appport("tasks.create", { title: "Call the dentist", due: tomorrow, time: "10:00", tzOffset: 0, reminder: true }, "grace", "eve-k1"), "grace", "Grace delegated nothing");
@@ -124,7 +124,7 @@ test("an agent manages Ada's tasks, reminders and briefing only as each capabili
   assert.deepEqual([graces.output.owner, graces.output.id === task.id], ["grace", false], "the same key for Grace is Grace's own task");
 
   // The reminder fires through Anywhere Aide's own job, with the agent nowhere involved.
-  assert.equal(await jobs().executeJob("personalos", reminderJobs[0].id, "test-worker"), true);
+  assert.equal(await jobs().executeJob("boundry-hub", reminderJobs[0].id, "test-worker"), true);
   await (t.runtime as any).runServices();
   assert.deepEqual((await t.as("ada").query(api.mywork_inbox.list, {})).map((x) => [x.type, x.title]), [["reminder.due", "Call the dentist"]]);
   const [fired] = await actionsOf("ada");
@@ -138,7 +138,7 @@ test("an agent manages Ada's tasks, reminders and briefing only as each capabili
   assert.equal(moved.ok, true, JSON.stringify(moved));
   assert.deepEqual([moved.output.due, moved.output.remindTime, moved.output.remindedAt], [day(2), "09:00", undefined], "moving it re-arms the reminder");
   await (t.runtime as any).runServices();
-  assert.equal((await jobs().listJobs("personalos")).filter((j: any) => j.type === "reminder.fire" && j.payload.taskId === task.id && j.status === "scheduled").length, 1, "one new reminder for the new time");
+  assert.equal((await jobs().listJobs("boundry-hub")).filter((j: any) => j.type === "reminder.fire" && j.payload.taskId === task.id && j.status === "scheduled").length, 1, "one new reminder for the new time");
 
   // The briefing, read by Eve, reflects what Eve did: a task due today, then done.
   const today = day(0);

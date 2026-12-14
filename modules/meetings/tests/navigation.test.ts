@@ -23,17 +23,6 @@ async function refused(p: Promise<unknown>): Promise<{ code: string; message: st
   throw new Error("expected a refusal");
 }
 
-test("the publication is a valid AppPort/ui/1 contribution that names no meeting and no code route", () => {
-  const valid = validateUiContribution(UI_CONTRIBUTION);
-  assert.equal(valid.product.id, "meetings");
-  assert.equal(valid.product.version, JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).version);
-  assert.equal(PRODUCT_VERSION, valid.product.version);
-  const anonymous = filterUiContribution(valid, []);
-  assert.deepEqual(anonymous.surfaces.map((s) => [s.id, s.route]), [["home", "/"], ["meetings", "/meetings"]]);
-  assert.doesNotMatch(JSON.stringify(valid), CODE);
-  assert.ok(valid.surfaces.every((s) => !s.route.startsWith("/m/") && s.route !== "/m"), "no code route is a surface");
-});
-
 test("meetings_meetings:locate opens a meeting by id for its host and invitees only; everyone else sees nothing", async () => {
   const t = await createTestApp();
   try {

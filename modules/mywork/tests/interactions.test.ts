@@ -170,7 +170,7 @@ test("identity security: the Resolver integrations cannot be called directly: no
     const r = await (t.runtime as any).appport.handleRequest({ protocol: "appport/1", type: "request", requestId: `t-${Math.random().toString(36).slice(2)}`, capability: { name: capability, version: 1 }, input }, { session });
     return r.ok ? "ok" : r.error.code;
   };
-  const ada = { id: "ada", type: "user", roles: ["owner", "admin"] };
+  const ada = { id: "ada", type: "user", roles: ["member", "admin"] };
   const bridge = { id: "multiplayer", type: "service", roles: ["bridge"] };
   assert.equal(await direct(ada, "identitylinks.put", takeover), "FORBIDDEN", "an owner cannot write a link directly");
   assert.equal(await direct(ada, "identitylinks.revoke", { ...takeover, capability: { name: "resolver.revoke", version: 1 }, input: { ref, expectedRevision: 1, reason: "x" } }), "FORBIDDEN");

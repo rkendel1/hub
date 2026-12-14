@@ -280,7 +280,7 @@ export const turn = app.action({
           if (schema.required) schema.required = schema.required.filter((r) => r !== key);
         }
         return { ...t, inputSchema: schema as Record<string, unknown> };
-      }), ...READS.filter((r) => ctx.auth.has(r.name === "email.recent" ? "email.read" : r.name === "calendar.upcoming" ? "calendar.read" : r.name)), ...(research ? [START_RESEARCH] : [])];
+      }), ...READS.filter((r) => ctx.auth.has(`mywork.${r.name === "email.recent" ? "email.read" : r.name === "calendar.upcoming" ? "calendar.read" : r.name}`)), ...(research ? [START_RESEARCH] : [])];
     const conversation: GenerationMessage[] = [
       { role: "system", content: systemPrompt(clock, info, landscape, connected) },
       ...info.history.map((m) => ({ role: m.role as "user" | "assistant", content: m.text })),

@@ -29,9 +29,9 @@ async function settle(t: TestApp, only?: string) {
   const jobs = (t.runtime.services as any).jobs;
   for (let i = 0; i < 200; i++) {
     await t.runtime.runServices();
-    const due = (await jobs.listJobs("personalos")).filter((j: any) => ["queued", "scheduled", "pending"].includes(j.status) && (!only || j.type === only));
+    const due = (await jobs.listJobs("boundry-hub")).filter((j: any) => ["queued", "scheduled", "pending"].includes(j.status) && (!only || j.type === only));
     if (!due.length) return;
-    for (const j of due) await jobs.executeJob("personalos", j.id, "test-worker");
+    for (const j of due) await jobs.executeJob("boundry-hub", j.id, "test-worker");
     if (only) return;
   }
 }

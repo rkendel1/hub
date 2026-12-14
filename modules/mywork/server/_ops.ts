@@ -123,7 +123,7 @@ async function verify(ctx: MutationCtx, collection: { name: string } & object, i
   const stored = (await ctx.db.get(collection as any, id)) as Record<string, unknown> | null;
   const verified = !!stored && Object.entries(expect).every(([k, v]) => JSON.stringify(stored[k]) === JSON.stringify(v));
   if (!verified) fail("INTERNAL", `Verification failed for ${collection.name}/${id}: the stored record does not match what was written.`);
-  return { collection: collection.name, id, version: Number(stored!.__version), verified };
+  return { collection: collection.name.replace(/^mywork_/, ""), id, version: Number(stored!.__version), verified };
 }
 
 export interface TaskInput {

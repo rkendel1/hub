@@ -98,10 +98,10 @@ async function settle(t: TestApp) {
   for (let i = 0; i < 300; i++) {
     await t.runtime.runServices();
     // A step scheduled for later (a back-off) runs now: the test stands in for the wait.
-    const due = (await jobs.listJobs("personalos")).filter((j: any) => j.type === "research.step" && ["queued", "scheduled", "pending"].includes(j.status));
+    const due = (await jobs.listJobs("boundry-hub")).filter((j: any) => j.type === "research.step" && ["queued", "scheduled", "pending"].includes(j.status));
     delayed.push(...due.filter((j: any) => Date.parse(j.runAt ?? 0) > Date.now() + 1000).map((j: any) => j.id));
     if (!due.length) return;
-    for (const j of due) await jobs.executeJob("personalos", j.id, "test-worker");
+    for (const j of due) await jobs.executeJob("boundry-hub", j.id, "test-worker");
   }
   throw new Error("research did not settle");
 }

@@ -19,7 +19,7 @@ import { startStreamingModel } from "./fixtures/streaming-model.js";
 
 const KEY = "sk-test-openai-0123456789";
 const ZONE = "America/New_York";
-const ada = { id: "ada", type: "user" as const, roles: ["owner", "admin"] };
+const ada = { id: "ada", type: "user" as const, roles: ["member", "admin"] };
 
 /** What OpenAI's web search "returns": sources found, and a message citing some of them. */
 const SOURCES = ["https://liveblocks.io/?utm_source=openai", "https://ably.com/solutions/multiplayer-collaboration?utm_source=openai", "https://en.wikipedia.org/wiki/Collaborative_software", "https://partykit.io/"];
@@ -72,9 +72,9 @@ async function settle(t: TestApp) {
   const jobs = (t.runtime.services as any).jobs;
   for (let i = 0; i < 300; i++) {
     await t.runtime.runServices();
-    const due = (await jobs.listJobs("personalos")).filter((j: any) => j.type === "research.step" && ["queued", "scheduled", "pending"].includes(j.status));
+    const due = (await jobs.listJobs("boundry-hub")).filter((j: any) => j.type === "research.step" && ["queued", "scheduled", "pending"].includes(j.status));
     if (!due.length) return;
-    for (const j of due) await jobs.executeJob("personalos", j.id, "test-worker");
+    for (const j of due) await jobs.executeJob("boundry-hub", j.id, "test-worker");
   }
   throw new Error("research did not settle");
 }
@@ -202,8 +202,8 @@ test("an unusable model answer never becomes the plan: the rules plan when they 
     const started = await t.as("ada").action(api.mywork_research.begin, { text: "Find me some new customers for FeltKit" });
     await t.runtime.runServices();
     const jobs = (t.runtime.services as any).jobs;
-    const [job] = (await jobs.listJobs("personalos")).filter((j: any) => j.type === "research.step");
-    await jobs.executeJob("personalos", job.id, "test-worker");
+    const [job] = (await jobs.listJobs("boundry-hub")).filter((j: any) => j.type === "research.step");
+    await jobs.executeJob("boundry-hub", job.id, "test-worker");
     const { run } = await t.as("ada").query(api.mywork_research.get, { runId: started.runId });
     assert.deepEqual([run.plan.basis, run.phase, run.status], ["rules", "searching", "running"]);
     assert.match(run.plan.rejected[0], /not a JSON object/);

@@ -70,7 +70,7 @@ test("the acceptance conversation: reply streams, the reminder is proposed (appr
     assert.equal((await t.as("ada").query(api.mywork_tasks.list, { status: "open" })).some((x) => x.title === "Follow up with John"), false);
 
     // The owner approves, server-side; it runs through AppPort as Ada.
-    await t.runtime.agent.approveOwn(create!.taskId, create!.actionId, { id: "ada", type: "user", roles: ["owner", "admin"] });
+    await t.runtime.agent.approveOwn(create!.taskId, create!.actionId, { id: "ada", type: "user", roles: ["member", "admin"] });
     const reminder = (await t.as("ada").query(api.mywork_tasks.list, { status: "open" })).find((x) => x.title === "Follow up with John")!;
     assert.equal(reminder.due, tomorrow);
     assert.equal(reminder.remindTime, "10:00");
@@ -82,9 +82,9 @@ test("the acceptance conversation: reply streams, the reminder is proposed (appr
     await t.restart();
     const after = await lastReply(t, "ada", out.conversationId);
     assert.equal(after.id, reply.id);
-    const [action] = await t.runtime.agent.actionsOwnedBy({ id: "ada", type: "user", roles: ["owner", "admin"] }, {});
+    const [action] = await t.runtime.agent.actionsOwnedBy({ id: "ada", type: "user", roles: ["member", "admin"] }, {});
     assert.deepEqual([action!.action.capability, action!.action.state, action!.action.proposedBy, action!.action.decidedBy], ["tasks.create", "succeeded", "model:ollama/loop", "user:ada"]);
-    const generations = await t.runtime.agent.generations(create!.taskId, { id: "ada", type: "user", roles: ["owner", "admin"] });
+    const generations = await t.runtime.agent.generations(create!.taskId, { id: "ada", type: "user", roles: ["member", "admin"] });
     assert.deepEqual(generations.map((g) => g.memoryId), reply.agent!.generations);
   } finally {
     await t.close();
@@ -115,7 +115,7 @@ test("two people: Grace cannot read Ada's turn, approve Ada's proposal, or see i
     model.scripts.push({ toolCalls: [{ id: "c1", name: "tasks_create", args: JSON.stringify({ title: "Ada's secret plan" }) }] });
     const a = await turn(t, "ada", { text: "add my secret plan", clientId: "client-iso-1" });
     const [p] = (await lastReply(t, "ada", a.conversationId)).agent!.proposals;
-    const grace = { id: "grace", type: "user" as const, roles: ["owner"] };
+    const grace = { id: "grace", type: "user" as const, roles: ["member"] };
     await t.runtime.issueSession(grace, { kind: "test", via: "test" });
     await assert.rejects(t.as("grace").query(api.mywork_conversations.messagesOf, { conversationId: a.conversationId }), { code: "NOT_FOUND" });
     await assert.rejects(t.runtime.agent.approveOwn(p!.taskId, p!.actionId, grace), { code: "NOT_FOUND" });
@@ -197,7 +197,7 @@ test("provenance: an approved model proposal is the model's in the action log (w
     assert.deepEqual(task!.input.proposedBy, { model: "ollama/loop", messageId: userMessage.id });
     assert.equal((await t.as("ada").query(api.mywork_memory.list, {})).length, 0, "nothing is remembered before approval");
 
-    const ada = { id: "ada", type: "user" as const, roles: ["owner", "admin"] };
+    const ada = { id: "ada", type: "user" as const, roles: ["member", "admin"] };
     await t.runtime.agent.approveOwn(task!.taskId, task!.actionId, ada);
     await t.runtime.agent.approveOwn(memory!.taskId, memory!.actionId, ada);
     await t.runtime.agent.rejectOwn(refused!.taskId, refused!.actionId, ada);

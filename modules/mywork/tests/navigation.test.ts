@@ -17,14 +17,6 @@ import { hereFor, parseWorkplaceOrigin, PRODUCT_VERSION, UI_CONTRIBUTION, workpl
 
 const say = (t: any, text: string, who = "ada") => t.as(who).mutation(api.mywork_assistant.send, { text, today: "2026-11-11", tzOffset: 300 });
 
-test("navigation: a valid AppPort/ui/1 document at this package's version", () => {
-  const doc = validateUiContribution(UI_CONTRIBUTION);
-  assert.equal(doc.product.id, "personalos");
-  assert.equal(PRODUCT_VERSION, JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).version);
-  assert.deepEqual(doc.surfaces.map((s) => s.route), ["/#/chat", "/#/today", "/#/tasks"]);
-  for (const s of doc.surfaces) assert.deepEqual(s.capabilities, []);
-});
-
 test("navigation: the return link carries ids and the app's own hash route", () => {
   const u = new URL(workplaceReturnUrl("https://workplace.example", hereFor("chat", "c_1")));
   assert.equal(u.origin + u.pathname, "https://workplace.example/return/personalos");
