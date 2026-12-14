@@ -53,18 +53,21 @@ export function parseRoute(pathname: string, hash = ""): Route {
 }
 
 /** The navigation entries, in order. `group` puts the less frequent ones under "More". */
-export const NAVIGATION: Array<{ section: Section; label: string; href: string; group?: string }> = [
-  { section: "today", label: "Today", href: "/" },
-  { section: "ask", label: "Ask", href: "/ask" },
-  { section: "tasks", label: "Tasks", href: "/tasks" },
-  { section: "meetings", label: "Meetings", href: "/meetings" },
-  { section: "canvas", label: "Workspaces", href: "/canvas" },
-  { section: "approvals", label: "Approvals", href: "/approvals" },
-  { section: "memory", label: "Memory", href: "/memory", group: "More" },
-  { section: "research", label: "Research", href: "/research", group: "More" },
-  { section: "projects", label: "Projects", href: "/projects", group: "More" },
-  { section: "files", label: "Files", href: "/files", group: "More" },
-  { section: "settings", label: "Settings", href: "/settings", group: "More" },
+import type { IconName } from "@stack-ui/react";
+
+/** Hub's destinations; the icons show in the collapsed sidebar rail. */
+export const NAVIGATION: Array<{ section: Section; label: string; href: string; icon: IconName; group?: string }> = [
+  { section: "today", label: "Today", href: "/", icon: "home" },
+  { section: "ask", label: "Ask", href: "/ask", icon: "message" },
+  { section: "tasks", label: "Tasks", href: "/tasks", icon: "check" },
+  { section: "meetings", label: "Meetings", href: "/meetings", icon: "calendar" },
+  { section: "canvas", label: "Workspaces", href: "/canvas", icon: "layers" },
+  { section: "approvals", label: "Approvals", href: "/approvals", icon: "shield" },
+  { section: "memory", label: "Memory", href: "/memory", icon: "database", group: "More" },
+  { section: "research", label: "Research", href: "/research", icon: "search", group: "More" },
+  { section: "projects", label: "Projects", href: "/projects", icon: "folder", group: "More" },
+  { section: "files", label: "Files", href: "/files", icon: "file", group: "More" },
+  { section: "settings", label: "Settings", href: "/settings", icon: "settings", group: "More" },
 ];
 
 /** Client-side navigation: the same event every module listens for (popstate), so their own links work too. */

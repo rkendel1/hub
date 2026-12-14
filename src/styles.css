@@ -1,5 +1,13 @@
 /* Hub's own layout only: spacing and arrangement from the foundation's tokens, no restyled components. */
-.hub-account { display: flex; align-items: center; gap: var(--stack-space-3); }
+.hub-account { display: flex; align-items: center; gap: var(--stack-space-3); min-width: 0; }
+/* Narrow bars keep only what fits. The live state hides (it is a status, not a control);
+   the development user switcher (development only) keeps an accessible label and shrinks to its value. */
+@media (max-width: 767px) {
+  .hub-account { gap: var(--stack-space-2); }
+  .hub-account [data-testid="live"] { display: none; }
+  .hub-account label[for="hub-identity"] { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .hub-account #hub-identity { max-width: 6.5rem; }
+}
 .hub-narrow { max-width: 28rem; margin-inline: auto; }
 .hub-section { margin-block: var(--stack-space-5); }
 .hub-section-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--stack-space-3); margin-block-end: var(--stack-space-3); }

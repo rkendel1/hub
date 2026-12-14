@@ -6,7 +6,7 @@
  */
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { useConnectionState, useFeltKit, useMutation, useQuery, useQueryState, useSession } from "@feltdb/feltkit/react";
-import { Alert, Button, ErrorPanel, FreshnessLabel, Loading, Select, Shell, focusMain, readThemePreference, setThemePreference, type ThemePreference } from "@stack-ui/react";
+import { Alert, Button, ErrorPanel, FreshnessLabel, Loading, Select, Shell, focusMain, useShellState, readThemePreference, setThemePreference, type ThemePreference } from "@stack-ui/react";
 import { api } from "../feltkit/_generated/api.js";
 import { NAVIGATION, go, parseRoute, type Route } from "./routes";
 import { Today } from "./pages/today";
@@ -94,7 +94,8 @@ export function App() {
   }, [client, inform]);
 
   const [theme, setTheme] = useState<ThemePreference>(() => readThemePreference());
-  const [menuOpen, setMenuOpen] = useState(false);
+  // Drawer on narrow screens, collapsible rail (remembered) on wide ones: stack-ui keeps that state.
+  const shellState = useShellState();
   const me = principal ? { id: principal.id, name: principal.displayName ?? principal.id } : null;
   const isMeetingsAdmin = Boolean(session?.permissions?.includes("meetings.settings.write"));
   const waiting = useQuery(api.mywork_actions.list, principal ? { status: "proposed" } : "skip")?.length ?? 0;
@@ -117,6 +118,7 @@ export function App() {
     id: n.section,
     label: n.section === "approvals" && waiting > 0 ? `${n.label} (${waiting})` : n.label,
     href: n.href,
+    icon: n.icon,
     order,
     current: current === n.section,
     ...(n.group ? { group: n.group } : {}),
@@ -126,7 +128,8 @@ export function App() {
     <div className="hub-account">
       {principal && <Notifications key={principal.id} />}
       <FreshnessLabel freshness={live ? "live" : "unknown"} source={live ? "Changes appear as they happen" : "Connecting"} attrs={{ "data-testid": "live" }} />
-      {session && session.devUsers.length > 0 ? (
+      {session && session.devUsers.length > 0 && (
+        // Development only: switch between the development users. Production signs in through single sign-on.
         <Select
           id="hub-identity"
           label="Signed in as"
@@ -134,9 +137,7 @@ export function App() {
           onChange={(v) => void (v ? signInAsDevUser(v).catch(report) : signOut())}
           options={[{ value: "", label: "Signed out" }, ...session.devUsers.map((u) => ({ value: u.id, label: u.name }))]}
         />
-      ) : principal ? (
-        <Button variant="ghost" label="Sign out" onClick={() => void signOut().catch(report)} />
-      ) : null}
+      )}
     </div>
   );
 
@@ -156,11 +157,11 @@ export function App() {
       family={false}
       otherProducts={[]}
       navigation={navigation}
-      onNavigate={(href) => (setMenuOpen(false), go(href), requestAnimationFrame(() => focusMain()))}
-      narrowNavigation="menu"
-      navigationOpen={menuOpen}
-      onNavigationToggle={setMenuOpen}
+      {...shellState}
+      onNavigate={(href) => (shellState.onNavigationToggle(false), go(href), requestAnimationFrame(() => focusMain()))}
       menuLabel="Hub menu"
+      user={me ? { name: me.name } : null}
+      accountMenu={principal ? [{ id: "sign-out", label: "Sign out", icon: "sign-out", onSelect: () => void signOut().catch(report) }] : []}
       account={account}
       theme={{ preference: theme, onChange: (p) => setTheme(setThemePreference(p)) }}
       className={workspaceOpen ? "hub-shell collab-space-shell collab-space-shell--canvas" : "hub-shell"}
