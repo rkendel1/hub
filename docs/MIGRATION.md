@@ -1,13 +1,15 @@
 # Migration into one application
 
 What each Boundry product did, where it is in Hub now, and how it was verified. Source commits are in each module's
-`SOURCE.json`; the import is reproducible (`scripts/port-module.mjs`, then `scripts/adapt-<module>.sh`).
+`SOURCE.json`; the import is reproducible (`scripts/port-module.mjs`, then `scripts/adapt-<module>.sh`, or
+`scripts/adapt-multiplayer.mjs` for Workspaces).
 
 | Module | Source | Imported | Functions | Collections |
 | --- | --- | --- | --- | --- |
 | `mywork` | personalOS `2541008` | 32 function files | 128 | 20 |
 | `meetings` | meetings `97b7e68` | 20 function files | 68 | 13 |
 | `canvas` | collab-space `81ce34c` | 20 function files | 109 | 20 |
+| `multiplayer` (Workspaces) | multiplayer `7ef8f8d` | 12 function files | 41 | 10 (+8 of EVE Foundry, unused) |
 
 ## Classifications
 
@@ -41,7 +43,14 @@ What each Boundry product did, where it is in Hub now, and how it was verified. 
 | Canvas | Packages, export/import, discovery and REST | Native, tested | module suite |
 | Canvas | Promotion of meeting records | Partially migrated | still reads through the capabilities binding; an in-process read is possible now and not yet done |
 | Canvas | Slack, Jira | Native over a service | not exercised live |
-| Teams (Multiplayer) | rooms, workspaces, fleet, deployer | Not migrated | its global authorization hook refuses every non-Teams function, and it needs native binaries; it keeps running as it is |
+| Workspaces (Multiplayer) | Workspaces (FeltKit tenants): create, switch, members, roles, invitations | Native, tested | module suite; `tests/workspaces.test.ts`; e2e "Workspaces" |
+| Workspaces (Multiplayer) | Channels, direct messages, groups, threads, reactions, search, files, presence, typing | Native, tested | module suite (functional, security, membership lifecycle, policies); e2e opens a conversation |
+| Workspaces (Multiplayer) | The room agent (@assistant), project plans | Native over a service (model) | module suite with a stand-in model |
+| Workspaces (Multiplayer) | @personalos (a person's PersonalOS asked from a conversation) | Native over a service (PersonalOS) | module suite with a stand-in PersonalOS; dormant until configured |
+| Workspaces (Multiplayer) | Declarative conversation policies (moderators, topics) | Native, tested | module suite (policy acceptance) |
+| Workspaces (Multiplayer) | An agent acting for a person under an AuthBoundry delegation | Not migrated | Hub has one AuthBoundry application (My Work's); Multiplayer had no screen for granting it; without it the agent is refused |
+| Workspaces (Multiplayer) | EVE Foundry, the machine fleet, deploys | Not migrated | they need EVE's runtime and native machine binaries Hub does not ship; their code paths stay dormant |
+| Workspaces (Multiplayer) | Its own sign-in, shell, theme, Workplace link, operator Studio link | Superseded | Hub's sign-in, shell and navigation; operators use FeltKit's console |
 | Workplace | navigation between products | Superseded | Hub's navigation; nothing to port |
 | EVE | orchestration | Platform authority | used, not migrated (layer C) |
 | AppBoundry | applications lifecycle for a person | Not migrated | person-level operations need AppBoundry's own session; organization-level operations would need a deploy credential and are not built |
@@ -52,6 +61,8 @@ What each Boundry product did, where it is in Hub now, and how it was verified. 
 | Workflow | Status | Evidence |
 | --- | --- | --- |
 | Meeting action item → your task (with provenance, idempotent) | Native, tested | `tests/workflows.test.ts`; e2e "workflow" |
+| A workspace's board: one Canvas board per workspace, for its people through their live membership | Native, tested | `tests/workspaces.test.ts`; e2e "workspace board" |
+| Start a meeting from a conversation: its people invited, announced in it, reused while open | Native, tested | `tests/workspaces.test.ts`; e2e "Start meeting" |
 | Your commitments and action items on one page | Native, tested | e2e "Today" |
 | Commitment from organization work into My Work | Not built | |
 | Ask about a meeting, then an authorized follow-up | Not built | |
@@ -69,6 +80,10 @@ What each Boundry product did, where it is in Hub now, and how it was verified. 
 | AuthBoundry application id | existing delegations to My Work | production sets `AUTHBOUNDRY_APPLICATION` to the existing application id, so delegations keep applying |
 | Durable keys renamed with the module prefix (action-log sequence, research task keys, outbox idempotency keys) | migrated data | rewritten by the migration (below) |
 | Agent identity token issuer | agents verifying it | unchanged (`personalos`, configured) |
+| Workspace roles are `workspace-owner`, `-admin`, `-member`, `-guest`, `-agent` (were `owner`, `admin`, `member`, `guest`, `agent`) | existing memberships and open invitations | memberships are rewritten by the migration; open invitations are re-sent |
+| Multiplayer's room agent is `multiplayer-assistant` (agent and principal); its @assistant handle is unchanged | the room agent's memberships and requests | rewritten by the migration |
+| Multiplayer's account roles `person` and `operator` are Hub's `member` and `admin` | accounts | by the people mapping below |
+| Multiplayer's policy ids gain `multiplayer.`; policies name its collections with the prefix (`multiplayer_channels`) | managed policy versions | rewrite and re-activate after the migration |
 
 ## Data and identity
 

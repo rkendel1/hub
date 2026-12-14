@@ -51,7 +51,7 @@ const copy = (from, to) => { mkdirSync(dirname(to), { recursive: true }); cpSync
 if (existsSync(target)) rmSync(target, { recursive: true });
 for (const f of backend) copy(join(source, "feltkit", f), join(target, "server", f));
 for (const sub of ["shared", "src", "components", "extension/src"]) for (const p of walk(join(source, sub))) copy(p, join(target, sub, relative(join(source, sub), p)));
-for (const p of walk(join(source, "tests"))) if (/\.test\.[mc]?[jt]sx?$/.test(p) || p.includes(`${sep}fixtures${sep}`) || /tests[\\/]_[^\\/]+\.ts$/.test(p)) copy(p, join(target, "tests", relative(join(source, "tests"), p)));
+for (const p of walk(join(source, "tests"))) if (/\.test\.[mc]?[jt]sx?$/.test(p) || p.includes(`${sep}fixtures${sep}`) || /tests[\\/][^\\/]+\.ts$/.test(p)) copy(p, join(target, "tests", relative(join(source, "tests"), p)));
 for (const extra of ["demo.json"]) if (existsSync(join(source, extra))) copy(join(source, extra), join(target, extra));
 
 // Permissions used by the product's functions.

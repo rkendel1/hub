@@ -8,7 +8,7 @@ and no links out to the products for work that Hub does.
 | Layer | What | Where |
 | --- | --- | --- |
 | A. The application | sign-in and session, navigation and shell, Today, cross-module workflows, notifications | `src/`, `feltkit/app.ts`, `feltkit/workflows.ts` |
-| B. Domain modules | My Work, Meetings, Workspaces: their functions, collections, rules and screens | `modules/<module>/` (`server/`, `src/`, `shared/`, `tests/`) |
+| B. Domain modules | My Work, Workspaces (Multiplayer), Meetings, Canvas: their functions, collections, rules and screens | `modules/<module>/` (`server/`, `src/`, `shared/`, `tests/`) |
 | C. Platform authorities | FeltKit (framework), FeltDB (storage), AppPort (contracts), AuthBoundry (delegated authority), AppBoundry (hosting), EVE (orchestration), Sentinel (security verification) | used through their published packages and contracts; not copied, not duplicated |
 
 ## Decisions
@@ -52,6 +52,15 @@ Hub's own workflows (`feltkit/workflows.ts`) require every touched module's perm
 rule with that module's own code. Delegated work by agents keeps going through AuthBoundry (`authority` in
 `feltkit/app.ts`), executor `agent:personalos`, so existing delegations and their evidence keep their meaning.
 
+Workspaces are FeltKit tenants. In a session working in a workspace, FeltKit gives the person that workspace's role
+(`workspace-owner` … `workspace-guest`, `workspace-agent`) beside their account roles, resolved from the live membership
+on every call; collections of the Workspaces module are scoped to the workspace, and no other module's data is.
+Multiplayer's conversation policy is FeltKit's `authorize` hook, applied to what is Multiplayer's only (its functions,
+its typing events, its agents' runs, its PersonalOS integration); every other module authorizes inside its functions.
+A workspace's Canvas board is reached through one grant whose holder is "the people of this workspace", honoured only
+when the workflow issued it and only while the caller's session works in that workspace as a person, so removal from
+the workspace removes the board at once, with nothing to clean up.
+
 ### 5. Data: one store per deployment, one owner per collection
 
 Each collection belongs to exactly one module. A workflow that joins records of two modules does not copy either; it
@@ -65,10 +74,11 @@ A workspace (`/w/<ref>`) opens inside the shell and may be public: the workspace
 
 ## Addresses
 
-`/` Today · `/ask[/<conversation>]` · `/tasks` · `/meetings`, `/meetings/<id>`, `/m/<code>[/recap[/<n>]]` ·
+`/` Today · `/ask[/<conversation>]` · `/tasks` · `/workspaces[#/c/<conversation>]` · `/meetings`, `/meetings/<id>`, `/m/<code>[/recap[/<n>]]` ·
 `/canvas`, `/w/<ref>/...`, `/invite` · `/approvals` · `/memory` · `/research` · `/projects` · `/files` · `/settings`.
 Old in-app links of My Work (`#/chat/<id>`, `#/tasks`, ...) land on the same screen. The workspace discovery and
-REST routes (`/.well-known/collab-space`, `/w/<ref>.json`, `/v1/`) are served by the module's component.
+REST routes (`/.well-known/collab-space`, `/w/<ref>.json`, `/v1/`) are served by the module's component. A
+workspace invitation link (`#feltkit-invitation=…`) opens FeltKit's own acceptance screen; the token stays in memory.
 
 ## What Hub does not do
 

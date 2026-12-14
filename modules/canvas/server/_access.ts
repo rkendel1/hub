@@ -52,7 +52,26 @@ export async function levelOn(ctx: Ctx, workspace: WorkspaceDoc): Promise<Access
   const principal = ctx.auth.principal;
   if (!principal) return effectiveLevel(workspace, [], null, Date.now());
   const mine = await ctx.db.find(grants, { workspaceRid: workspace.rid, principalId: principal.id });
-  return effectiveLevel(workspace, mine, principal.id, Date.now());
+  return effectiveLevel(workspace, [...mine, ...(await workspaceMemberGrants(ctx, workspace.rid, principal.id))], principal.id, Date.now());
+}
+
+/**
+ * Hub: the grant a Workspaces (Multiplayer) workspace's board holds for that workspace's members (feltkit/workflows.ts
+ * workspaceBoard). It is issued only by that workflow (grantedBy) and applies to the caller only while their session
+ * works in that workspace as a person: FeltKit resolves ctx.auth.tenant from the live membership on every call, so a
+ * member who is removed loses the board at once. Guests and agents of the workspace are not given it.
+ */
+export const WORKSPACE_BOARD_GRANTOR = "hub:workflows";
+export const workspaceGrantee = (tenantId: string) => `tenant:${tenantId}`;
+async function workspaceMemberGrants(ctx: Ctx, workspaceRid: string | null, principalId: string): Promise<any[]> {
+  const tenant = (ctx.auth as { tenant?: { id: string; role: string } | null }).tenant;
+  if (!tenant || tenant.role === "workspace-guest" || tenant.role === "workspace-agent") return [];
+  const found = await ctx.db.find(grants, { ...(workspaceRid ? { workspaceRid } : {}), principalId: workspaceGrantee(tenant.id) });
+  return found.filter((g: any) => g.grantedBy === WORKSPACE_BOARD_GRANTOR).map((g: any) => ({ ...g, principalId }));
+}
+/** The workspaces whose board grant applies to the caller now (Canvas's list of boards). */
+export async function workspaceBoardRids(ctx: Ctx, principalId: string): Promise<string[]> {
+  return (await workspaceMemberGrants(ctx, null, principalId)).filter((g) => g.revokedAt === undefined).map((g) => g.workspaceRid);
 }
 
 /**

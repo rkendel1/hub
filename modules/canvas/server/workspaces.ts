@@ -11,7 +11,7 @@ import { API_VERSION, DISCOVERY_PROTOCOL, EXPORT_FORMAT, EXPORT_FORMATS_ACCEPTED
 import { type Out, capabilitiesOut, changeOut, exportOut, workspaceOut } from "./_contracts.js";
 import { hostFeatures } from "./_host.js";
 import { app, canvases, changes, commitments, decisionConsumers, decisions, grants, objects, packageInstances, relationships, sessions, slugAliases, workspaces } from "./app.js";
-import { actorOf, clampLimit, findWorkspace, levelOn, newRid, presentChange, record, requireWorkspace, strip, type WorkspaceDoc, insertDoc } from "./_access.js";
+import { actorOf, clampLimit, findWorkspace, levelOn, newRid, presentChange, record, requireWorkspace, strip, type WorkspaceDoc, insertDoc, workspaceBoardRids } from "./_access.js";
 
 /** The published shape of a workspace: identity, addresses (paths only; the edge adds the origin), and the caller's level. */
 export function present(w: Omit<WorkspaceDoc, "id" | "__version">, level: AccessLevel): Out<typeof workspaceOut> {
@@ -98,9 +98,9 @@ export const mine = app.query({
     const now = Date.now();
     const myGrants = (await ctx.db.find(grants, { principalId: me.id })).filter((g) => g.revokedAt === undefined && (g.expiresAt === undefined || g.expiresAt > now));
     const shared: WorkspaceDoc[] = [];
-    for (const g of myGrants) {
-      if (owned.some((w) => w.rid === g.workspaceRid) || shared.some((w) => w.rid === g.workspaceRid)) continue;
-      const [w] = await ctx.db.find(workspaces, { rid: g.workspaceRid }, { limit: 1 });
+    for (const rid of [...myGrants.map((g) => g.workspaceRid), ...(await workspaceBoardRids(ctx, me.id))]) {
+      if (owned.some((w) => w.rid === rid) || shared.some((w) => w.rid === rid)) continue;
+      const [w] = await ctx.db.find(workspaces, { rid }, { limit: 1 });
       if (w) shared.push(w);
     }
     const all = await Promise.all([...owned, ...shared].map(async (w) => present(w, await levelOn(ctx, w))));
