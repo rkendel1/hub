@@ -133,12 +133,53 @@ try {
     await shot("03-meetings");
   });
 
-  await check("Workspaces: the list, and the workspace itself, inside Hub's shell", async () => {
+  await check("Canvas: the list of boards, and a board itself, inside Hub's shell", async () => {
     await page.goto(`${HUB}/canvas`);
     await main("canvas").getByText(`Launch ${stamp}`).first().waitFor();
     await page.goto(`${HUB}/w/${encodeURIComponent(wsRef)}`);
     await page.locator('[data-collab-space-main="canvas"] [data-testid="work-toggle"]').waitFor();
     await shot("04-workspace");
+  });
+
+  await check("Settings opens with no error banner", async () => {
+    await page.goto(`${HUB}/settings`);
+    await main("settings").locator(".hub-mod-mywork").first().waitFor();
+    await page.waitForTimeout(1500); // the screen's own loads (connections, permissions) settle
+    assert.equal(await page.locator('[data-testid="notice"]').count(), 0, await page.locator('[data-testid="notice"]').allInnerTexts().then((t) => t.join(" | ")));
+  });
+
+  await check("Workspaces: a workspace (the sample one) and its conversations, inside Hub's shell", async () => {
+    await page.getByRole("link", { name: "Workspaces" }).first().click();
+    const ws = main("workspaces").locator(".hub-mod-multiplayer");
+    await ws.waitFor();
+    const sample = page.locator('[data-testid="sample-workspace"]');
+    if (await sample.isVisible().catch(() => false)) await sample.click();
+    await ws.getByText("general", { exact: false }).first().waitFor({ timeout: 20000 });
+    await shot("05-workspaces");
+  });
+
+  let started;
+  await check("Workspaces: 'Start meeting' in a conversation opens a meeting its people are invited to, announced there", async () => {
+    await main("workspaces").locator('[data-testid="start-meeting"]').first().click();
+    await page.waitForURL(/\/m\/[a-z]{3}-[a-z]{4}-[a-z]{3}$/);
+    started = new URL(page.url()).pathname.slice(3);
+    const mine = await call(ada, "query", "meetings_meetings:list", {});
+    assert.ok(mine.value.some((m) => m.code === started), "the meeting is Ada's");
+    await page.goto(`${HUB}/workspaces`);
+    await main("workspaces").getByText(`/m/${started}`).first().waitFor();
+    await shot("06-workspace-meeting-announced");
+  });
+
+  await check("Workspaces: the workspace board opens in Canvas, the same board each time", async () => {
+    await main("workspaces").getByText("Workspace board").first().click();
+    await page.waitForURL(/\/w\//);
+    const first = page.url();
+    await page.locator('[data-collab-space-main="canvas"] [data-testid="work-toggle"]').waitFor();
+    await shot("07-workspace-board");
+    await page.goto(`${HUB}/workspaces`);
+    await main("workspaces").getByText("Workspace board").first().click();
+    await page.waitForURL(/\/w\//);
+    assert.equal(page.url(), first);
   });
 
   await check("a commitment's status changed in the workspace is recorded as the person who changed it", async () => {

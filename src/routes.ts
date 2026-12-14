@@ -5,12 +5,12 @@
  */
 import { parseWorkspacePath } from "../modules/canvas/shared/model";
 
-export type Section = "today" | "ask" | "tasks" | "meetings" | "canvas" | "approvals" | "memory" | "research" | "projects" | "files" | "settings";
+export type Section = "today" | "ask" | "tasks" | "workspaces" | "meetings" | "canvas" | "approvals" | "memory" | "research" | "projects" | "files" | "settings";
 
 export type Route =
   | { section: "today" }
   | { section: "ask"; conversation: string | null }
-  | { section: "tasks" | "memory" | "research" | "projects" | "files" | "approvals" | "settings" }
+  | { section: "tasks" | "workspaces" | "memory" | "research" | "projects" | "files" | "approvals" | "settings" }
   | { section: "meetings"; page: "list" }
   | { section: "meetings"; page: "meeting"; id: string }
   | { section: "meetings"; page: "call"; code: string }
@@ -20,7 +20,7 @@ export type Route =
   | { section: "canvas"; page: "workspace"; workspace: NonNullable<ReturnType<typeof parseWorkspacePath>> }
   | { section: "not-found" };
 
-const SIMPLE = ["tasks", "memory", "research", "projects", "files", "approvals", "settings"] as const;
+const SIMPLE = ["tasks", "workspaces", "memory", "research", "projects", "files", "approvals", "settings"] as const;
 const CODE = /^\/m\/([a-z]{3}-[a-z]{4}-[a-z]{3})(\/recap(?:\/(\d+))?)?\/?$/;
 
 /** The route for a location. `hash` carries My Work's old in-app links (#/chat/<id>, #/tasks, ...). */
@@ -60,8 +60,9 @@ export const NAVIGATION: Array<{ section: Section; label: string; href: string; 
   { section: "today", label: "Today", href: "/", icon: "home" },
   { section: "ask", label: "Ask", href: "/ask", icon: "message" },
   { section: "tasks", label: "Tasks", href: "/tasks", icon: "check" },
+  { section: "workspaces", label: "Workspaces", href: "/workspaces", icon: "users" },
   { section: "meetings", label: "Meetings", href: "/meetings", icon: "calendar" },
-  { section: "canvas", label: "Workspaces", href: "/canvas", icon: "layers" },
+  { section: "canvas", label: "Canvas", href: "/canvas", icon: "layers" },
   { section: "approvals", label: "Approvals", href: "/approvals", icon: "shield" },
   { section: "memory", label: "Memory", href: "/memory", icon: "database", group: "More" },
   { section: "research", label: "Research", href: "/research", icon: "search", group: "More" },

@@ -5,10 +5,11 @@
  * the signed-in person may see and do; the shell only arranges them.
  */
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { useConnectionState, useFeltKit, useMutation, useQuery, useQueryState, useSession } from "@feltdb/feltkit/react";
+import { AcceptInvitation, useConnectionState, useFeltKit, useMutation, useQuery, useQueryState, useSession } from "@feltdb/feltkit/react";
 import { Alert, Button, ErrorPanel, FreshnessLabel, Loading, Select, Shell, focusMain, useShellState, readThemePreference, setThemePreference, type ThemePreference } from "@stack-ui/react";
 import { api } from "../feltkit/_generated/api.js";
 import { NAVIGATION, go, parseRoute, type Route } from "./routes";
+import { Workspaces } from "./pages/workspaces";
 import { Today } from "./pages/today";
 // Sign-in and the session's edges: one implementation for the whole app (the products' copies were identical).
 import { ResetForm, SignedOut } from "../modules/canvas/src/auth";
@@ -32,6 +33,14 @@ import { Invite } from "../modules/canvas/src/Invite";
 import { WorkspaceView } from "../modules/canvas/src/WorkspaceView";
 
 type Notice = { tone: "critical" | "info"; text: string } | null;
+
+/**
+ * An action stopped because its screen went away (or React re-ran an effect in development) ended because it was
+ * cancelled, not because something failed: FeltKit's useAction rejects it with "Cancelled.". Nothing to report.
+ */
+function cancelled(error: unknown): boolean {
+  return Boolean(error && typeof error === "object" && (error as { code?: unknown }).code === "UNAVAILABLE" && (error as { message?: unknown }).message === "Cancelled.");
+}
 
 function describe(error: unknown): string {
   if (error && typeof error === "object" && "message" in error) return String((error as { message: unknown }).message);
@@ -63,7 +72,7 @@ export function App() {
   const route = useLocation();
   const principal = session?.principal ?? null;
   const [notice, setNotice] = useState<Notice>(null);
-  const report = useCallback((error: unknown) => setNotice({ tone: "critical", text: describe(error) }), []);
+  const report = useCallback((error: unknown) => void (cancelled(error) || setNotice({ tone: "critical", text: describe(error) })), []);
   const inform = useCallback((text: string) => setNotice({ tone: "info", text }), []);
   useEffect(() => {
     if (!notice) return;
@@ -74,7 +83,8 @@ export function App() {
   // In development, sign in as the first dev user so the app works on first load (not on a workspace or invitation
   // link, which may be meant to open signed out).
   const tried = useRef(false);
-  const openSignedOut = route.section === "canvas" && route.page !== "list";
+  // A Workspaces invitation link (#feltkit-invitation=…) is for the invited person: no development identity either.
+  const openSignedOut = (route.section === "canvas" && route.page !== "list") || location.hash.includes("feltkit-invitation=");
   useEffect(() => {
     if (session && !principal && session.devUsers.length && !tried.current && !openSignedOut) {
       tried.current = true;
@@ -85,9 +95,12 @@ export function App() {
   // Single sign-on is the only way in, in production: a signed-out page goes straight to the provider.
   useSingleSignOn({ ready: Boolean(session), signedIn: Boolean(principal), settings: session?.accounts, failed: notice?.tone === "critical", start: (id) => void client.signInWith(id) });
   const [resetToken, setResetToken] = useState<string | null>(null);
+  // A Workspaces invitation, held in memory only while the person accepts it (FeltKit's AcceptInvitation).
+  const [invitation, setInvitation] = useState<string | null>(null);
   useEffect(() => {
     void client.handleRedirect().then((r) => {
       if (r?.kind === "reset") setResetToken(r.token);
+      else if (r?.kind === "invitation") (setInvitation(r.token), go("/workspaces", true));
       else if (r?.kind === "verified") inform(`${r.email} is verified.`);
       else if (r?.kind === "error" || r?.kind === "verify-failed") setNotice({ tone: "critical", text: r.message });
     });
@@ -143,6 +156,7 @@ export function App() {
 
   let body: ReactNode;
   if (!session) body = <Loading what="Connecting" />;
+  else if (invitation) body = <div className="hub-narrow hub-mod-multiplayer"><AcceptInvitation token={invitation} brand={{ name: "Boundry Hub" }} onAccepted={() => (setInvitation(null), inform("You joined the workspace."))} onDismiss={() => setInvitation(null)} /></div>;
   else if (resetToken) body = <div className="hub-narrow"><ResetForm token={resetToken} onDone={() => (setResetToken(null), inform("Your password is set. Other sessions were signed out."))} /></div>;
   else if (route.section === "canvas" && route.page === "workspace") {
     // A workspace may be public: its page opens signed out, and the workspace decides what it shows.
@@ -194,6 +208,8 @@ function Signed({ route, me, isMeetingsAdmin, onError, dashboard, onSignOut }: {
       return mywork(<Chat conversationId={route.conversation} onConversation={(id) => go(id ? `/ask/${encodeURIComponent(id)}` : "/ask")} onError={onError} name={settings?.name ?? null} />);
     case "tasks":
       return mywork(<Tasks onError={onError} />);
+    case "workspaces":
+      return <Workspaces onError={onError} />;
     case "memory":
       return mywork(<MemoryScreen onError={onError} onOpenConversation={openConversation} />);
     case "research":
