@@ -2,7 +2,26 @@
 /* eslint-disable */
 import { createApi } from "@feltdb/feltkit/client";
 import type * as app_module from "../app.js";
-import type * as config_module from "../config.js";
+import type * as canvas_ai_module from "../canvas_ai.js";
+import type * as canvas_calls_module from "../canvas_calls.js";
+import type * as canvas_canvases_module from "../canvas_canvases.js";
+import type * as canvas_commitments_module from "../canvas_commitments.js";
+import type * as canvas_continuity_module from "../canvas_continuity.js";
+import type * as canvas_decisions_module from "../canvas_decisions.js";
+import type * as canvas_facilitation_module from "../canvas_facilitation.js";
+import type * as canvas_host_module from "../canvas_host.js";
+import type * as canvas_integrations_module from "../canvas_integrations.js";
+import type * as canvas_media_module from "../canvas_media.js";
+import type * as canvas_mentions_module from "../canvas_mentions.js";
+import type * as canvas_navigation_module from "../canvas_navigation.js";
+import type * as canvas_objects_module from "../canvas_objects.js";
+import type * as canvas_packages_module from "../canvas_packages.js";
+import type * as canvas_presence_module from "../canvas_presence.js";
+import type * as canvas_promotions_module from "../canvas_promotions.js";
+import type * as canvas_relationships_module from "../canvas_relationships.js";
+import type * as canvas_sessions_module from "../canvas_sessions.js";
+import type * as canvas_sharing_module from "../canvas_sharing.js";
+import type * as canvas_workspaces_module from "../canvas_workspaces.js";
 
 /** Typed references to every query and mutation. Type-only imports: no backend code reaches the browser. */
-export const api = createApi<{ "app": typeof app_module; "config": typeof config_module }>();
+export const api = createApi<{ "app": typeof app_module; "canvas_ai": typeof canvas_ai_module; "canvas_calls": typeof canvas_calls_module; "canvas_canvases": typeof canvas_canvases_module; "canvas_commitments": typeof canvas_commitments_module; "canvas_continuity": typeof canvas_continuity_module; "canvas_decisions": typeof canvas_decisions_module; "canvas_facilitation": typeof canvas_facilitation_module; "canvas_host": typeof canvas_host_module; "canvas_integrations": typeof canvas_integrations_module; "canvas_media": typeof canvas_media_module; "canvas_mentions": typeof canvas_mentions_module; "canvas_navigation": typeof canvas_navigation_module; "canvas_objects": typeof canvas_objects_module; "canvas_packages": typeof canvas_packages_module; "canvas_presence": typeof canvas_presence_module; "canvas_promotions": typeof canvas_promotions_module; "canvas_relationships": typeof canvas_relationships_module; "canvas_sessions": typeof canvas_sessions_module; "canvas_sharing": typeof canvas_sharing_module; "canvas_workspaces": typeof canvas_workspaces_module }>();

@@ -13,5 +13,5 @@
     "allowImportingTsExtensions": true,
     "types": ["node", "vite/client"]
   },
-  "include": ["src", "feltkit", "shared", "tests", "vite.config.ts"]
+  "include": ["modules", "src", "feltkit", "shared", "tests", "vite.config.ts"]
 }
