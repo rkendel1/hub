@@ -87,7 +87,7 @@ function Commitments() {
       ) : !mine.data ? (
         <Loading what="Loading commitments" />
       ) : mine.data.items.length === 0 ? (
-        <EmptyState headingLevel={3} title="Nothing assigned to you" body="Commitments assigned to you on a Canvas board appear here." />
+        <EmptyState headingLevel={3} title="Nothing assigned to you" body="Commitments assigned to you on a canvas appear here." />
       ) : (
         <ul className="hub-list">
           {mine.data.items.map(({ workspace, commitment }) => (

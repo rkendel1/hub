@@ -10,6 +10,7 @@ import { Alert, Button, ErrorPanel, FreshnessLabel, Loading, Select, Shell, focu
 import { api } from "../feltkit/_generated/api.js";
 import { NAVIGATION, go, parseRoute, type Route } from "./routes";
 import { Workspaces } from "./pages/workspaces";
+import { useWorkspaceNavigation } from "./workspace-nav";
 import { Today } from "./pages/today";
 // Sign-in and the session's edges: one implementation for the whole app (the products' copies were identical).
 import { ResetForm, SignedOut } from "../modules/canvas/src/auth";
@@ -112,6 +113,8 @@ export function App() {
   const me = principal ? { id: principal.id, name: principal.displayName ?? principal.id } : null;
   const isMeetingsAdmin = Boolean(session?.permissions?.includes("meetings.settings.write"));
   const waiting = useQuery(api.mywork_actions.list, principal ? { status: "proposed" } : "skip")?.length ?? 0;
+  // One sidebar: the workspace's conversations and screens are Hub destinations (src/workspace-nav.tsx).
+  const workspace = useWorkspaceNavigation(Boolean(principal), route.section === "workspaces", report);
 
   // A call is a specialized surface: it takes the whole window, inside the same app and session.
   if (me && route.section === "meetings" && route.page === "call") {
@@ -127,15 +130,18 @@ export function App() {
 
   const current = route.section === "not-found" ? null : route.section;
   const workspaceOpen = route.section === "canvas" && route.page === "workspace";
-  const navigation = NAVIGATION.map((n, order) => ({
+  // Hub's destinations, then the workspace's (channels, direct messages, the workspace's screens), then "More". The
+  // Workspaces entry stays only while there is no workspace to list: it is where one is created or chosen.
+  const hub = NAVIGATION.filter((n) => !(n.section === "workspaces" && workspace.entries.length)).map((n) => ({
     id: n.section,
-    label: n.section === "approvals" && waiting > 0 ? `${n.label} (${waiting})` : n.label,
+    label: n.label,
     href: n.href,
     icon: n.icon,
-    order,
-    current: current === n.section,
+    current: current === n.section && !(n.section === "workspaces" && workspace.entries.length),
+    ...(n.section === "approvals" && waiting > 0 ? { meta: String(waiting) } : {}),
     ...(n.group ? { group: n.group } : {}),
   }));
+  const navigation = [...hub.filter((n) => !n.group), ...workspace.entries, ...hub.filter((n) => n.group)].map((n, order) => ({ ...n, order }));
 
   const account = (
     <div className="hub-account">
@@ -163,7 +169,7 @@ export function App() {
     body = <WorkspaceView key={route.workspace.ref} route={route.workspace} signedIn={Boolean(principal)} principalId={principal?.id ?? null} onError={report} onInfo={inform} onHere={() => undefined} />;
   } else if (route.section === "canvas" && route.page === "invite") body = <Invite key={principal?.id ?? "anon"} signedIn={Boolean(principal)} onError={report} />;
   else if (!principal || !me) body = <SignedOut devUsers={session.devUsers} accounts={session.accounts ?? null} onDevSignIn={(id) => signInAsDevUser(id).catch(report)} onSignIn={signIn} onSignUp={signUp} />;
-  else body = <Signed route={route} me={me} isMeetingsAdmin={isMeetingsAdmin} onError={report} dashboard={session.dashboard ?? null} onSignOut={session.devUsers.length ? undefined : () => void signOut().catch(report)} />;
+  else body = <Signed openNavigation={() => shellState.onNavigationToggle(true)} route={route} me={me} isMeetingsAdmin={isMeetingsAdmin} onError={report} dashboard={session.dashboard ?? null} onSignOut={session.devUsers.length ? undefined : () => void signOut().catch(report)} />;
 
   return (
     <Shell
@@ -174,6 +180,8 @@ export function App() {
       {...shellState}
       onNavigate={(href) => (shellState.onNavigationToggle(false), go(href), requestAnimationFrame(() => focusMain()))}
       menuLabel="Hub menu"
+      {...(workspace.context ? { context: workspace.context } : {})}
+      {...(workspace.search ? { search: workspace.search } : {})}
       user={me ? { name: me.name } : null}
       accountMenu={principal ? [{ id: "sign-out", label: "Sign out", icon: "sign-out", onSelect: () => void signOut().catch(report) }] : []}
       account={account}
@@ -192,7 +200,7 @@ export function App() {
 }
 
 /** Everything that needs a signed-in person. */
-function Signed({ route, me, isMeetingsAdmin, onError, dashboard, onSignOut }: { route: Route; me: { id: string; name: string }; isMeetingsAdmin: boolean; onError: (e: unknown) => void; dashboard: string | null; onSignOut?: () => void }) {
+function Signed({ route, me, isMeetingsAdmin, onError, dashboard, onSignOut, openNavigation }: { openNavigation: () => void; route: Route; me: { id: string; name: string }; isMeetingsAdmin: boolean; onError: (e: unknown) => void; dashboard: string | null; onSignOut?: () => void }) {
   const settings = useQuery(api.mywork_settings.get);
   const send = useMutation(api.mywork_assistant.send);
   const openConversation = (id: string) => go(`/ask/${encodeURIComponent(id)}`);
@@ -209,7 +217,7 @@ function Signed({ route, me, isMeetingsAdmin, onError, dashboard, onSignOut }: {
     case "tasks":
       return mywork(<Tasks onError={onError} />);
     case "workspaces":
-      return <Workspaces onError={onError} />;
+      return <Workspaces onError={onError} openNavigation={openNavigation} />;
     case "memory":
       return mywork(<MemoryScreen onError={onError} onOpenConversation={openConversation} />);
     case "research":

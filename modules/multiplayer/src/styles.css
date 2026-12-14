@@ -87,6 +87,9 @@
   /* App grid */
   .app { height: 100%; display: grid; grid-template-columns: 260px 1fr; grid-template-rows: 48px 1fr; grid-template-areas: "top top" "side main"; }
   .app.with-panel { grid-template-columns: 260px 1fr 380px; grid-template-areas: "top top top" "side main panel"; }
+  /* Inside Hub: Hub's sidebar and bar replace the workspace's own (Workspace.tsx: embedded). */
+  .app.embedded { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); grid-template-areas: "main"; }
+  .app.embedded.with-panel { grid-template-columns: minmax(0, 1fr) 380px; grid-template-areas: "main panel"; }
   .topbar { grid-area: top; display: flex; align-items: center; gap: 14px; padding: 0 12px; background: color-mix(in srgb, var(--side) 92%, black); color: var(--side-ink); }
   .topbar .brand { display: flex; align-items: center; gap: 8px; font-weight: 800; width: 236px; }
   .search { flex: 1; display: flex; justify-content: center; }
@@ -269,6 +272,7 @@
   @media (max-width: 860px) {
     .app, .app.with-panel { grid-template-columns: 1fr; grid-template-areas: "top" "content"; }
     .sidebar, .main, .panel { grid-area: content; }
+    .app.embedded, .app.embedded.with-panel { grid-template-columns: 1fr; grid-template-rows: minmax(0, 1fr); grid-template-areas: "content"; }
     .app.pane-nav .main, .app.pane-nav .panel, .app.pane-chat .sidebar, .app.pane-chat .panel, .app.pane-panel .sidebar, .app.pane-panel .main { display: none; }
     .nav-toggle, .back { display: inline-block; }
     .topbar .brand { width: auto; }

@@ -2,10 +2,10 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type
 import { AccountSettings, AuthNotices, InvitationsPanel, TenantSettings, TenantSwitcher, VerifyEmailBanner, useAuth, useEvent, useFeltKit, useMutation, useQueryState, useTenant } from "@feltdb/feltkit/react";
 import { api } from "../../../feltkit/_generated/api.js";
 import { ago, Avatar, bytes, clock, day, Modal, useNow, type useToasts } from "./ui";
-import { channelFromHash, conversationHash } from "./navigation";
+import { channelFromHash, conversationHash, workspaceLocation, type WorkspaceLocation } from "./navigation";
 
-/** What Hub adds to a workspace (src/pages/workspaces.tsx): its Canvas board, a meeting from a conversation, links into Hub. */
-export type HubHooks = { openBoard?: () => void; startMeeting?: (channelId: string) => void; navigate?: (path: string) => void };
+/** What Hub adds to a workspace (src/pages/workspaces.tsx): its shared canvas, a meeting from a conversation, links into Hub. */
+export type HubHooks = { openBoard?: () => void; startMeeting?: (channelId: string) => void; navigate?: (path: string) => void; openNavigation?: () => void };
 
 type Toasts = ReturnType<typeof useToasts>;
 type Me = { id: string; displayName: string; handle: string };
@@ -23,6 +23,9 @@ const ONLINE_MS = 60_000;
 export function WorkspaceView(props: { workspaceId: string; me: Me; live: boolean; toasts: Toasts; hub?: HubHooks }) {
   const { workspaceId, me, toasts } = props;
   hubNavigate = props.hub?.navigate;
+  // Inside Hub the workspace draws no sidebar and no top bar of its own: Hub's one sidebar lists its conversations and
+  // screens, each an address (navigation.ts workspaceLocation), and Hub's bar has the switcher, search and account.
+  const embedded = Boolean(props.hub);
   const auth = useAuth();
   const tenant = useTenant();
   const canManage = Boolean(tenant.settings?.can?.manageMembers);
@@ -32,14 +35,40 @@ export function WorkspaceView(props: { workspaceId: string; me: Me; live: boolea
   // A conversation address (#/c/<channelId>; src/navigation.ts) wins over the remembered one. Whether the person may
   // read it is the server's decision (feltkit/_authz.ts); an unknown or unreadable one shows "Conversation unavailable".
   const [channelId, setChannelId] = useState<string | null>(() => channelFromHash(location.hash) ?? sessionStorage.getItem(`mp:ch:${workspaceId}`));
-  useEffect(() => {
-    const onHash = () => { const id = channelFromHash(location.hash); if (id) { setView("chat"); setChannelId(id); setPane("chat"); } };
-    window.addEventListener("hashchange", onHash);
-    return () => window.removeEventListener("hashchange", onHash);
-  }, []);
   const [panel, setPanel] = useState<Panel>(null);
   const [pane, setPane] = useState<"nav" | "chat" | "panel">("chat");
   const [modal, setModal] = useState<null | "channel" | "dm" | "invite" | "addMembers">(null);
+  // The address decides what is open: a conversation, or (inside Hub) one of the workspace's screens and dialogs.
+  const apply = (where: WorkspaceLocation) => {
+    if (!where) return;
+    if (where.kind === "conversation") { setView("chat"); setChannelId(where.channelId); setPane("chat"); setPanel((p) => (p?.kind === "thread" || p?.kind === "details" ? null : p)); return; }
+    if (!embedded) return;
+    if (where.kind === "members" || where.kind === "activity" || where.kind === "inbox") { setView("chat"); setPanel({ kind: where.kind }); setPane("panel"); }
+    else if (where.kind === "search") { setView("chat"); setPanel({ kind: "search", q: where.q }); setPane("panel"); }
+    else if (where.kind === "settings" || where.kind === "account") { setView(where.kind); setPane("chat"); }
+    else if (where.kind === "new-channel") setModal("channel");
+    else if (where.kind === "new-message") setModal("dm");
+    else if (where.kind === "invite") setModal("invite");
+    else if (where.kind === "canvas") {
+      // An action, not a place: the address goes back to the conversation first, so Back returns there and not to the canvas again.
+      history.replaceState(null, "", location.pathname + location.search);
+      props.hub?.openBoard?.();
+    }
+  };
+  useEffect(() => {
+    const on = () => apply(workspaceLocation(location.hash));
+    on();
+    window.addEventListener("hashchange", on);
+    window.addEventListener("popstate", on);
+    return () => (window.removeEventListener("hashchange", on), window.removeEventListener("popstate", on));
+  }, []);
+  // Leaving a screen or dialog opened by address returns the address to the open conversation (Hub's sidebar follows it).
+  const backToConversation = () => {
+    if (!embedded) return;
+    const target = channelId ? conversationHash(channelId) : "";
+    if (location.hash !== target) { history.replaceState(null, "", location.pathname + location.search + target); dispatchEvent(new PopStateEvent("popstate")); }
+  };
+  const closeModal = () => { setModal(null); backToConversation(); };
   const heartbeat = useMutation(api.multiplayer_presence.heartbeat);
   const typingIn = useMutation(api.multiplayer_presence.typingIn);
   const now = useNow(5000);
@@ -77,7 +106,13 @@ export function WorkspaceView(props: { workspaceId: string; me: Me; live: boolea
     if (!channelId) return;
     sessionStorage.setItem(`mp:ch:${workspaceId}`, channelId);
     // Keep the address equal to what is open, so it can be reloaded, shared and handed back to Workplace.
-    if (view === "chat" && location.hash !== conversationHash(channelId)) history.replaceState(null, "", location.pathname + location.search + conversationHash(channelId));
+    // Inside Hub, an address naming a screen (#/members, …) is left alone: it is what the sidebar shows as current.
+    const named = workspaceLocation(location.hash);
+    if (embedded && named && named.kind !== "conversation") return;
+    if (view === "chat" && location.hash !== conversationHash(channelId)) {
+      history.replaceState(null, "", location.pathname + location.search + conversationHash(channelId));
+      if (embedded) dispatchEvent(new PopStateEvent("popstate"));
+    }
   }, [channelId, view]);
 
   // Removed from the workspace (or demoted) while looking at it: FeltKit's session has no workspace
@@ -90,19 +125,22 @@ export function WorkspaceView(props: { workspaceId: string; me: Me; live: boolea
   const online = useCallback((m: Member) => m.kind === "agent" ? true : m.lastSeenAt !== null && now + skew.current - m.lastSeenAt < ONLINE_MS, [now]);
   const open = (id: string) => { setView("chat"); setChannelId(id); setPane("chat"); if (panel?.kind === "thread" || panel?.kind === "details") setPanel(null); };
   const openPanel = (p: Panel) => { setPanel(p); if (p) setPane("panel"); };
+  // Open a conversation and make the address say so (inside Hub the sidebar marks it).
+  const openAt = (id: string) => { open(id); if (embedded) { history.replaceState(null, "", location.pathname + location.search + conversationHash(id)); dispatchEvent(new PopStateEvent("popstate")); } };
   const totalUnread = (chans.data ?? []).reduce((n, c) => n + c.unread, 0);
 
   useEffect(() => {
-    document.title = `${totalUnread ? `(${totalUnread}) ` : ""}${ws.data?.name ?? "Multiplayer"} · Multiplayer`;
+    document.title = `${totalUnread ? `(${totalUnread}) ` : ""}${ws.data?.name ?? "Multiplayer"} · ${embedded ? "Boundry Hub" : "Multiplayer"}`;
   }, [totalUnread, ws.data?.name]);
+  const showNav = () => (embedded ? props.hub?.openNavigation?.() : setPane("nav"));
 
   const isAdmin = ws.data?.myRole === "owner" || ws.data?.myRole === "admin";
   if (ws.error && ws.error.code !== "NOT_FOUND" && ws.error.code !== "FORBIDDEN") return <div className="center"><div className="card narrow error-text" role="alert">{ws.error.message}</div></div>;
 
   return (
-    <div className={`app pane-${pane} ${panel ? "with-panel" : ""}`}>
-      <TopBar channelId={view === "chat" ? channelId : null} live={props.live} wsName={ws.data?.name ?? "…"} onSearch={(q) => { setView("chat"); openPanel({ kind: "search", q }); }} onInbox={() => { setView("chat"); openPanel({ kind: "inbox" }); }} onNav={() => setPane("nav")} onAccount={() => { setView("account"); setPane("chat"); }} />
-      <nav className="sidebar" aria-label="Conversations">
+    <div className={`app pane-${pane} ${panel ? "with-panel" : ""} ${embedded ? "embedded" : ""}`}>
+      {!embedded && <TopBar channelId={view === "chat" ? channelId : null} live={props.live} wsName={ws.data?.name ?? "…"} onSearch={(q) => { setView("chat"); openPanel({ kind: "search", q }); }} onInbox={() => { setView("chat"); openPanel({ kind: "inbox" }); }} onNav={() => setPane("nav")} onAccount={() => { setView("account"); setPane("chat"); }} />}
+      {!embedded && <nav className="sidebar" aria-label="Conversations">
         <div className="ws-head">
           <span className="ws-icon">{ws.data?.name[0] ?? "·"}</span>
           <TenantSwitcher className="ws-switcher" onSwitched={() => setView("chat")} />
@@ -116,7 +154,7 @@ export function WorkspaceView(props: { workspaceId: string; me: Me; live: boolea
         </div>
         {ws.data?.myRole !== "guest" && (
           props.hub?.openBoard ? <Section title="Canvas">
-            <ChanRow active={false} onClick={() => props.hub!.openBoard!()} unread={0} mentions={0} icon="▦" label="Workspace board" />
+            <ChanRow active={false} onClick={() => props.hub!.openBoard!()} unread={0} mentions={0} icon="▦" label="Workspace canvas" />
           </Section> : null
         )}
         {!chans.data ? <SidebarSkeleton /> : (
@@ -140,14 +178,14 @@ export function WorkspaceView(props: { workspaceId: string; me: Me; live: boolea
             </Section>
           </>
         )}
-      </nav>
+      </nav>}
 
       <main className="main" aria-label={view === "chat" ? "Conversation" : view === "settings" ? "Workspace settings" : "Account"}>
         <AuthNotices className="notice" />
         <VerifyEmailBanner className="notice" />
         {view !== "chat" ? (
           <div className="settings-view">
-            <header className="conv-head"><button className="icon-btn back" onClick={() => setPane("nav")} aria-label="Back to conversations">‹</button><h1>{view === "settings" ? "Workspace settings" : "Your account"}</h1><button className="ghost small" onClick={() => setView("chat")}>Back to conversations</button></header>
+            <header className="conv-head"><button className="icon-btn back" onClick={showNav} aria-label="Back to conversations">‹</button><h1>{view === "settings" ? "Workspace settings" : "Your account"}</h1><button className="ghost small" onClick={() => { setView("chat"); backToConversation(); }}>Back to conversations</button></header>
             <div className="settings-body">
               {view === "settings" ? <TenantSettings /> : <AccountSettings />}
             </div>
@@ -155,22 +193,22 @@ export function WorkspaceView(props: { workspaceId: string; me: Me; live: boolea
         ) : channelId ? (
           <Conversation key={channelId} channelId={channelId} me={me} members={members} now={now + skew.current} toasts={toasts}
             onOpenThread={(rootId) => openPanel({ kind: "thread", rootId })} onOpenPlan={(id) => openPanel({ kind: "plan", id })}
-            onDetails={() => openPanel({ kind: "details" })} onAddMembers={() => setModal("addMembers")} onStartMeeting={props.hub?.startMeeting} onBack={() => setPane("nav")} onTyping={(typing) => void typingIn({ channelId, typing }).catch(() => undefined)} />
+            onDetails={() => openPanel({ kind: "details" })} onAddMembers={() => setModal("addMembers")} onStartMeeting={props.hub?.startMeeting} onBack={showNav} onTyping={(typing) => void typingIn({ channelId, typing }).catch(() => undefined)} />
         ) : chans.data ? <Empty title="No conversations" body="Create a channel to get started." /> : <div className="center muted" role="status">Loading…</div>}
       </main>
 
       {panel && view === "chat" && (
         <aside className="panel" aria-label="Details">
           <PanelView panel={panel} channelId={channelId} workspaceId={workspaceId} me={me} members={members} myRole={ws.data?.myRole ?? "guest"} online={online} toasts={toasts} now={now + skew.current}
-            onClose={() => { setPanel(null); setPane("chat"); }} onOpenThread={(rootId) => openPanel({ kind: "thread", rootId })} onOpenPlan={(id) => openPanel({ kind: "plan", id })}
-            onOpenChannel={(id, rootId) => { setChannelId(id); if (rootId) openPanel({ kind: "thread", rootId }); else { setPanel(null); setPane("chat"); } }}
+            onClose={() => { setPanel(null); setPane("chat"); backToConversation(); }} onOpenThread={(rootId) => openPanel({ kind: "thread", rootId })} onOpenPlan={(id) => openPanel({ kind: "plan", id })}
+            onOpenChannel={(id, rootId) => { setChannelId(id); if (rootId) openPanel({ kind: "thread", rootId }); else { setPanel(null); setPane("chat"); } if (embedded) { history.replaceState(null, "", location.pathname + location.search + conversationHash(id)); dispatchEvent(new PopStateEvent("popstate")); } }}
             onTyping={(typing) => channelId && void typingIn({ channelId, typing }).catch(() => undefined)} />
         </aside>
       )}
 
-      {modal === "channel" && <CreateChannel workspaceId={workspaceId} onClose={() => setModal(null)} onCreated={(id) => { setModal(null); open(id); }} toasts={toasts} />}
-      {modal === "dm" && <NewConversation workspaceId={workspaceId} me={me} members={members} onClose={() => setModal(null)} onOpen={(id) => { setModal(null); open(id); }} toasts={toasts} />}
-      {modal === "invite" && <Modal title="Invite people" onClose={() => setModal(null)} wide><InvitationsPanel /></Modal>}
+      {modal === "channel" && <CreateChannel workspaceId={workspaceId} onClose={closeModal} onCreated={(id) => { setModal(null); openAt(id); }} toasts={toasts} />}
+      {modal === "dm" && <NewConversation workspaceId={workspaceId} me={me} members={members} onClose={closeModal} onOpen={(id) => { setModal(null); openAt(id); }} toasts={toasts} />}
+      {modal === "invite" && <Modal title="Invite people" onClose={closeModal} wide><InvitationsPanel /></Modal>}
       {modal === "addMembers" && channelId && <AddMembers channelId={channelId} members={members} onClose={() => setModal(null)} toasts={toasts} />}
     </div>
   );

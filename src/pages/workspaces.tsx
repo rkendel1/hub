@@ -4,7 +4,7 @@
  * A workspace is a FeltKit tenant: creating one, switching, members and invitations are FeltKit's own screens, and the
  * session's workspace is FeltKit's. This page chooses what shows: no workspace yet, a new one or the sample one;
  * otherwise it enters the workspace (multiplayer_me:ensure) and shows it. What Hub adds is done by its workflows
- * (feltkit/workflows.ts), each authorized by the modules it touches: the workspace's Canvas board, and a meeting
+ * (feltkit/workflows.ts), each authorized by the modules it touches: the workspace's shared canvas, and a meeting
  * started from a conversation.
  */
 import { useEffect, useState } from "react";
@@ -15,7 +15,7 @@ import { WorkspaceView } from "../../modules/multiplayer/src/Workspace";
 import { Toasts, useToasts } from "../../modules/multiplayer/src/ui";
 import { go } from "../routes";
 
-export function Workspaces({ onError }: { onError: (e: unknown) => void }) {
+export function Workspaces({ onError, openNavigation }: { onError: (e: unknown) => void; openNavigation?: () => void }) {
   const tenant = useTenant();
   const live = useConnectionState();
   const toasts = useToasts();
@@ -23,7 +23,7 @@ export function Workspaces({ onError }: { onError: (e: unknown) => void }) {
   let body;
   if (seeding || tenant.loading) body = <Loading what={seeding ? "Setting up the sample workspace" : "Loading your workspaces"} />;
   else if (!tenant.current) body = <Onboarding onSeeding={setSeeding} onError={onError} />;
-  else body = <Enter key={tenant.current.id} workspaceId={tenant.current.id} live={live} toasts={toasts} onError={onError} />;
+  else body = <Enter key={tenant.current.id} workspaceId={tenant.current.id} live={live} toasts={toasts} onError={onError} {...(openNavigation ? { openNavigation } : {})} />;
   return (
     <div className="hub-mod-multiplayer" data-testid="workspaces">
       {body}
@@ -33,7 +33,7 @@ export function Workspaces({ onError }: { onError: (e: unknown) => void }) {
 }
 
 /** Enter the session's workspace (profile, default channels), then show it. */
-function Enter(props: { workspaceId: string; live: boolean; toasts: ReturnType<typeof useToasts>; onError: (e: unknown) => void }) {
+function Enter(props: { workspaceId: string; live: boolean; toasts: ReturnType<typeof useToasts>; onError: (e: unknown) => void; openNavigation?: () => void }) {
   const ensure = useMutation(api.multiplayer_me.ensure);
   const me = useQueryState(api.multiplayer_me.get, {});
   const board = useMutation(api.workflows.workspaceBoard);
@@ -52,6 +52,7 @@ function Enter(props: { workspaceId: string; live: boolean; toasts: ReturnType<t
         openBoard: () => void board({}).then((r) => go(`/w/${encodeURIComponent(r.ref)}`), props.onError),
         startMeeting: (channelId) => void meeting({ channelId }).then((r) => go(`/m/${r.code}`), props.onError),
         navigate: (path) => go(path),
+        ...(props.openNavigation ? { openNavigation: props.openNavigation } : {}),
       }}
     />
   );
@@ -76,7 +77,7 @@ function Onboarding({ onSeeding, onError }: { onSeeding: (on: boolean) => void; 
     <main className="onboarding">
       <div className="onboarding-card">
         <h1>Workspaces</h1>
-        <p className="lead">Workspaces are where your team and your agents talk: channels, direct messages and threads, each with a shared board and meetings one click away.</p>
+        <p className="lead">Workspaces are where your team and your agents talk: channels, direct messages and threads, each with a shared canvas and meetings one click away.</p>
         <CreateTenant title="Your workspaces" className="embedded" />
         <section className="demo-box">
           <div>
