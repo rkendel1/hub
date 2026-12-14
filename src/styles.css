@@ -8,6 +8,8 @@
 .hub-list > li { display: flex; align-items: center; gap: var(--stack-space-3); padding: var(--stack-space-3); border: 1px solid var(--stack-color-border-default); border-radius: var(--stack-radius-md); }
 .hub-list-text { flex: 1; min-width: 0; }
 .hub-list-meta { color: var(--stack-color-text-muted); font-size: var(--stack-text-sm-size); }
+.hub-list-text a { color: var(--stack-color-text-link); text-decoration: none; font-weight: 500; }
+.hub-list-text a:hover, .hub-list-text a:focus-visible { text-decoration: underline; }
 .hub-today { display: grid; gap: var(--stack-space-5); grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); align-items: start; }
 .hub-today-across { display: grid; gap: var(--stack-space-3); }
 /* A call takes the whole window. */
