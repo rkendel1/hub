@@ -1,0 +1,11 @@
+{
+  "exceptions": [
+    {
+      "id": "hub-states",
+      "rule": "direct-tone",
+      "path": "src/**",
+      "reason": "Hub shows states that @stack-ui/core does not map yet: a person's session in a product (signed in, signed out, unreachable, unavailable), a change's outcome (done, not done, not confirmed), and the products' own task, memory, meeting-decision and action-log statuses. Each tone is chosen in one place per state and never conveys more than the product reported.",
+      "retiredBy": "A hub.* field set in @stack-ui/core states (hub.session.state, hub.change.outcome) and the product fields Hub reads (mywork.task.status, mywork.memory.status, mywork.action.status, meetings.decision.status), after which Hub passes field and value."
+    }
+  ]
+}
