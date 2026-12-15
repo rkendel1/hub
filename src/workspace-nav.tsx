@@ -11,6 +11,7 @@ import type { IconName } from "@stack-ui/react";
 import { api } from "../feltkit/_generated/api.js";
 import { workspaceHref, workspaceLocation, type WorkspaceLocation } from "../modules/multiplayer/src/navigation";
 import { go } from "./routes";
+import { enterWorkspace } from "./enter-workspace";
 
 export type NavEntry = { id: string; label: ReactNode; href: string; icon?: IconName; group?: string; meta?: ReactNode; current?: boolean; attrs?: Record<string, string> };
 
@@ -27,7 +28,7 @@ export function useWorkspaceNavigation(signedIn: boolean, onWorkspacesPage: bool
   useEffect(() => {
     if (!workspaceId || entered === workspaceId) return;
     let live = true;
-    ensure({}).then(() => live && setEntered(workspaceId), (e) => live && onError(e));
+    enterWorkspace(ensure).then(() => live && setEntered(workspaceId), (e) => live && onError(e));
     return () => void (live = false);
   }, [workspaceId]);
   const ready = workspaceId !== null && entered === workspaceId;

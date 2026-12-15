@@ -14,6 +14,7 @@ import { api } from "../../feltkit/_generated/api.js";
 import { WorkspaceView } from "../../modules/multiplayer/src/Workspace";
 import { Toasts, useToasts } from "../../modules/multiplayer/src/ui";
 import { go } from "../routes";
+import { enterWorkspace } from "../enter-workspace";
 
 export function Workspaces({ onError, openNavigation }: { onError: (e: unknown) => void; openNavigation?: () => void }) {
   const tenant = useTenant();
@@ -39,7 +40,9 @@ function Enter(props: { workspaceId: string; live: boolean; toasts: ReturnType<t
   const board = useMutation(api.workflows.workspaceBoard);
   const meeting = useMutation(api.workflows.meetingFromConversation);
   const [entered, setEntered] = useState(false);
-  useEffect(() => void ensure({}).then(() => setEntered(true), props.onError), []);
+  useEffect(() => {
+    void enterWorkspace(ensure).then(() => setEntered(true), props.onError);
+  }, []);
   if (me.error) return <div className="center"><div className="card narrow error-text" role="alert">{me.error.message}</div></div>;
   if (!entered || !me.data) return <Loading what="Opening the workspace" />;
   return (
@@ -65,7 +68,7 @@ function Onboarding({ onSeeding, onError }: { onSeeding: (on: boolean) => void; 
     onSeeding(true);
     try {
       await client.createTenant("Northwind Labs");
-      await client.mutation(api.multiplayer_me.ensure, {});
+      await enterWorkspace(() => client.mutation(api.multiplayer_me.ensure, {}));
       await client.mutation(api.multiplayer_demo.seed, {});
     } catch (e) {
       onError(e);
