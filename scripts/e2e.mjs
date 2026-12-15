@@ -5,15 +5,22 @@
  * session for everything; every module's screens inside Hub's shell; changes made in Hub are the modules' own records,
  * read back through the module's own functions; another person sees only their own; nothing leaves the origin.
  * Records are seeded through the application's own HTTP API as the signed-in person (the same calls the page makes).
+ *
+ * A deployment whose people sign in elsewhere (Hub on AppBoundry signs people in through AuthBoundry) is checked the
+ * same way: HUB_SESSIONS names a JSON file { "<person>": { "cookie": "<name>=<value>", "id": "<principal id>" } } with
+ * each person's session as their browser holds it after signing in, and their principal id there. Nothing else changes.
  */
 import { createRequire } from "node:module";
 import assert from "node:assert/strict";
-import { mkdirSync } from "node:fs";
+import { mkdirSync, readFileSync } from "node:fs";
 
 const { chromium } = createRequire(import.meta.url)("playwright");
 
 const HUB = process.env.HUB ?? "http://localhost:4100";
 const SHOTS = process.env.SHOTS ?? "";
+const SESSIONS = process.env.HUB_SESSIONS ? JSON.parse(readFileSync(process.env.HUB_SESSIONS, "utf8")) : null;
+/** A person's principal id: the development user's own id, or theirs where the deployment signs them in. */
+const ID = (person) => SESSIONS?.[person]?.id ?? person;
 const results = [];
 const check = async (name, fn) => {
   try {
@@ -28,6 +35,13 @@ const check = async (name, fn) => {
 
 /** Sign in as a development user (the deployment uses single sign-on instead): Hub's own cookie. */
 async function signIn(context, userId) {
+  if (SESSIONS) {
+    const [name, ...value] = SESSIONS[userId].cookie.split("=");
+    // As the browser holds it: a __Host-/__Secure- cookie is Secure, host-only, Path=/ (a loopback HUB is a secure context).
+    const secure = /^__(Host|Secure)-/.test(name) || HUB.startsWith("https:");
+    await context.addCookies([{ name, value: value.join("="), domain: new URL(HUB).hostname, path: "/", secure, httpOnly: true, sameSite: "Lax" }]);
+    return;
+  }
   const r = await context.request.post(`${HUB}/api/auth/dev`, { headers: { origin: HUB, "x-feltkit-session": "cookie", "content-type": "application/json" }, data: { userId } });
   assert.equal(r.status(), 200, `dev sign-in: ${r.status()}`);
 }
@@ -40,7 +54,9 @@ async function call(context, kind, fn, args) {
   return { status: r.status(), value: body?.value, body, principal: session.principal };
 }
 
-const browser = await chromium.launch();
+// A deployment served with a private certificate authority (a test's): HUB_TLS_SPKI pins that one certificate's key, so the
+// browser trusts it and nothing else it would not already trust.
+const browser = await chromium.launch(process.env.HUB_TLS_SPKI ? { args: [`--ignore-certificate-errors-spki-list=${process.env.HUB_TLS_SPKI}`] } : {});
 const ada = await browser.newContext({ viewport: { width: 1280, height: 900 } });
 const page = await ada.newPage();
 const errors = [];
@@ -80,7 +96,7 @@ try {
   assert.equal(meeting.status, 200, JSON.stringify(meeting.body));
   const code = meeting.value.code;
   await call(ada, "mutation", "meetings_calls:join", { code });
-  const item = await call(ada, "mutation", "meetings_actions:add", { code, text: `Send the recap ${stamp}`, assignee: "ada" });
+  const item = await call(ada, "mutation", "meetings_actions:add", { code, text: `Send the recap ${stamp}`, assignee: ID("ada") });
   assert.equal(item.status, 200, JSON.stringify(item.body));
 
   await check("one session: signed in once, every module answers as the same person", async () => {
@@ -90,7 +106,7 @@ try {
       assert.equal(r.status, 200, `${fn}: ${JSON.stringify(r.body)}`);
       who.add(r.principal?.id);
     }
-    assert.deepEqual([...who], ["ada"]);
+    assert.deepEqual([...who], [ID("ada")]);
     const cookies = await ada.cookies();
     assert.ok(cookies.length > 0 && cookies.every((c) => c.domain === new URL(HUB).hostname), "only Hub's own cookie");
   });
@@ -214,7 +230,7 @@ try {
   await check("a commitment's status changed in the workspace is recorded as the person who changed it", async () => {
     const r = await call(ada, "mutation", "canvas_commitments:setStatus", { rid: commitment.value.rid, baseRevision: commitment.value.revision, status: "in_progress" });
     assert.equal(r.status, 200, JSON.stringify(r.body));
-    assert.equal(r.value.statusChangedBy.id, "ada");
+    assert.equal(r.value.statusChangedBy.id, ID("ada"));
   });
 
   await check("Ask: a message to the assistant is answered in the conversation", async () => {
