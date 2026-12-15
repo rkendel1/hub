@@ -37,5 +37,19 @@
   },
   "engines": {
     "node": ">=26"
+  },
+  "imports": {
+    "#pages": {
+      "appboundry": "./modules/mywork/server/_pages_artifact.ts",
+      "default": "./modules/mywork/server/_pages.ts"
+    },
+    "#agent": {
+      "appboundry": "./modules/mywork/server/_agent_artifact.ts",
+      "default": "./modules/mywork/server/_agent.ts"
+    },
+    "#xeet": {
+      "appboundry": "./modules/meetings/server/_xeet_artifact.ts",
+      "default": "./modules/meetings/server/_xeet.ts"
+    }
   }
 }

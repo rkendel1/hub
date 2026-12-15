@@ -14,7 +14,7 @@
  *
  * Shapes are from X API v2 (docs.x.com: GET /2/users/:id/mentions, POST /2/tweets).
  */
-import { createHash } from "node:crypto";
+import { sha256Hex } from "@feltdb/feltkit";
 import { LINK_CODE } from "./_interaction.js";
 
 export const X_ADAPTER = "x";
@@ -115,7 +115,20 @@ export function commandOf(instruction: string): XCommand {
 export const postUrl = (id: string) => `https://x.com/i/web/status/${id}`;
 
 /** A short, stable reference for a post, so two acknowledgements are never identical text. */
-export const refOf = (postId: string) => createHash("sha256").update(`x-post:${postId}`).digest("base64url").replace(/[-_]/g, "").slice(0, 6).toUpperCase();
+export const refOf = (postId: string) => base64url(sha256Hex(`x-post:${postId}`)).replace(/[-_]/g, "").slice(0, 6).toUpperCase();
+
+/** The bytes a hex string spells, in base64url (no padding): the digest's encoding without node:crypto or Buffer. */
+function base64url(hex: string): string {
+  const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+  const bytes = hex.match(/../g)!.map((b) => parseInt(b, 16));
+  let out = "";
+  for (let i = 0; i < bytes.length; i += 3) {
+    const n = (bytes[i]! << 16) | ((bytes[i + 1] ?? 0) << 8) | (bytes[i + 2] ?? 0);
+    const chars = i + 2 < bytes.length ? 4 : i + 1 < bytes.length ? 3 : 2;
+    for (let k = 0; k < chars; k++) out += alphabet[(n >> (18 - 6 * k)) & 63];
+  }
+  return out;
+}
 
 /**
  * The bot's public replies. Generic by policy: they say that something was received and where to look,

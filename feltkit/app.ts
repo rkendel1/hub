@@ -12,7 +12,7 @@
  * distributes applications, Organizational EVE orchestrates agents, AppPort carries contracts. Hub's server calls
  * them through FeltKit's integrations; the browser never does.
  */
-import { feltkit } from "@feltdb/feltkit";
+import { feltkit, setting } from "@feltdb/feltkit";
 import { singleSignOn } from "./_sso.js";
 import { scoped } from "./_modules.ts";
 import { OWNER as MYWORK_OWNER, BRIDGE as MYWORK_BRIDGE, XADAPTER as MYWORK_XADAPTER } from "../modules/mywork/server/_roles.ts";
@@ -156,7 +156,7 @@ export const app = feltkit({
     insecureLoopback: true,
   },
   // The model, by Resolver reference in production (changed there without a redeploy).
-  agent: { model: { production: "ref://prod/personalos/model", ...(process.env.PERSONALOS_MODEL_REF ? { development: process.env.PERSONALOS_MODEL_REF as `ref://${string}` } : {}) } },
+  agent: { model: { production: "ref://prod/personalos/model", ...(setting("PERSONALOS_MODEL_REF") ? { development: setting("PERSONALOS_MODEL_REF") as `ref://${string}` } : {}) } },
   services: {
     files: { maxBytes: 10 * 1024 * 1024 },
     notifications: { types: ["mention", "reply", "meeting.invited", "actionitem.assigned", "actionitem.due", "recap.ready", "reminder.due", "checkin.daily", "review.weekly", "outbox.result", "agent.replied"] },

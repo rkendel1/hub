@@ -10,6 +10,7 @@
  *   provider-summary  text a model wrote about the page while searching (OpenAI web search): useful to
  *                     find candidates, never quoted as what the page says
  */
+import { setting } from "@feltdb/feltkit";
 
 export interface SearchResult {
   title: string;
@@ -44,7 +45,7 @@ export const SEARCH_PROVIDERS: SearchProvider[] = [
     provider: "openai-web-search",
     textKind: "provider-summary",
     input: (q) => ({
-      model: process.env.OPENAISEARCH_MODEL || "gpt-4.1-mini",
+      model: setting("OPENAISEARCH_MODEL") || "gpt-4.1-mini",
       tools: [{ type: "web_search" }],
       tool_choice: "required",
       include: ["web_search_call.action.sources"],

@@ -9,14 +9,12 @@
  * The observation is what was captured, nothing more. What anyone (a person, an agent) concludes from it is their
  * own statement, in the timeline, attributed to them; it is never written into the observation.
  */
-import { createHash } from "node:crypto";
-import { existsSync, readFileSync } from "node:fs";
-import { join } from "node:path";
 import { fail, s } from "@feltdb/feltkit";
 import { app, meetings } from "./app.js";
 import { append, callState, latestCall, meetingFor, kindOf, nameOf, type Meeting, requireStanding } from "./_meeting.js";
 import { mayReadRecords } from "./_records.js";
 import { notifyAgents } from "./orgagents.js";
+import { requireObservations, sha256Of, xeetModule } from "#xeet";
 
 const MAX_BYTES = 10 * 1024 * 1024;
 
@@ -79,6 +77,7 @@ export const prepare = app.mutation({
   args: { code: s.string({ maxLength: 64 }) },
   returns: s.object({ url: s.string(), expiresAt: s.string() }),
   handler: async (ctx, { code }) => {
+    requireObservations();
     const me = ctx.auth.requirePrincipal();
     if (kindOf(me) !== "person") fail("FORBIDDEN", "Observations are captured by people, explicitly.");
     const meeting = await meetingFor(ctx, code);
@@ -88,27 +87,7 @@ export const prepare = app.mutation({
   },
 });
 
-/**
- * Where xeet's WebAssembly is: public/xeet in a checkout (development, tests), dist/client/xeet in a built image (the
- * build copies public/ into the client bundle and the production image has no public/).
- */
-export function xeetDir(root = process.cwd()): string {
-  const candidates = [join(root, "public", "xeet"), join(root, "dist", "client", "xeet")];
-  const found = candidates.find((dir) => existsSync(join(dir, "xeet_wasm.js")) && existsSync(join(dir, "xeet_wasm_bg.wasm")));
-  if (!found) fail("UNAVAILABLE", "Observations are unavailable: xeet's WebAssembly is not in this build.");
-  return found;
-}
-
-let xeet: { verify_screenshot(document: string, image: Uint8Array, context: string | undefined): string; understand_artifact(document: string, request: string): string } | null = null;
-async function xeetModule() {
-  if (!xeet) {
-    const dir = xeetDir();
-    const glue = await import(/* @vite-ignore */ join(dir, "xeet_wasm.js"));
-    glue.initSync({ module: readFileSync(join(dir, "xeet_wasm_bg.wasm")) });
-    xeet = glue;
-  }
-  return xeet!;
-}
+export { xeetDir } from "#xeet";
 
 const Recorded = s.object({ id: s.string(), entryId: s.string(), sha256: s.string(), artifactId: s.string(), created: s.boolean() });
 
@@ -129,11 +108,12 @@ export const add = app.action({
   },
   returns: Recorded,
   handler: async (ctx, args) => {
+    requireObservations();
     const me = ctx.auth.requirePrincipal();
     const { file, bytes } = await ctx.services.files.read(args.fileId);
     if (file.owner !== me.id || file.metadata?.purpose !== "observation") fail("FORBIDDEN", "That upload is not your observation.");
     if (bytes.byteLength > MAX_BYTES) fail("INVALID_ARGUMENT", "The capture is too large.");
-    const sha256 = `sha256:${createHash("sha256").update(bytes).digest("hex")}`;
+    const sha256 = `sha256:${sha256Of(bytes)}`;
     let document: any;
     try {
       document = JSON.parse(args.artifact);
@@ -269,7 +249,7 @@ export const get = app.query({
     await requireStanding(ctx);
     const o = await readable(ctx, (await ctx.db.get(observations, id)) as Observation | null);
     const { bytes } = await ctx.services.files.read(o.fileId);
-    const sha256 = `sha256:${createHash("sha256").update(bytes).digest("hex")}`;
+    const sha256 = `sha256:${sha256Of(bytes)}`;
     if (sha256 !== o.sha256) fail("DATA_LOSS" as never, "The stored image no longer matches the observation's digest.");
     const projection = o.projection ?? String(JSON.parse((await xeetModule()).understand_artifact(o.ocrArtifact ?? o.artifact, JSON.stringify({ consumer: "text", maxChars: 24_000 }))).projection ?? "");
     return { ...out(o), imageBase64: Buffer.from(bytes).toString("base64"), artifact: o.artifact, ...(o.ocrArtifact ? { ocrArtifact: o.ocrArtifact } : {}), ...(o.contextText ? { contextText: o.contextText } : {}), projection };

@@ -5,6 +5,7 @@
     "moduleResolution": "Bundler",
     "lib": [
       "ES2023",
+      "ESNext.Temporal",
       "DOM",
       "DOM.Iterable"
     ],

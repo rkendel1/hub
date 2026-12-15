@@ -11,7 +11,7 @@
  *
  * The model never runs a search, reads a page, or writes anything: research does, as the person.
  */
-import { quoted } from "./_pages.js";
+import { quoted } from "./_pagetext.js";
 import { domainOf, notAProspect } from "./_research.js";
 
 export const LIMITS = { queries: 6, refinements: 2, candidates: 8, criteria: 6, pageChars: 7000 };

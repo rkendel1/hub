@@ -15,6 +15,7 @@
  * here, linked to the provider's subject (never matched by address). Without SSO, accounts work as before. Half a
  * configuration is a mistake, not "off": the app refuses to start.
  */
+import { setting } from "@feltdb/feltkit";
 export const SSO_PROVIDER_ID = "sso";
 
 export interface SingleSignOn {
@@ -22,7 +23,7 @@ export interface SingleSignOn {
 }
 
 /** The deployment's single sign-on, or null when it has none. */
-export function singleSignOn(env: Record<string, string | undefined> = process.env): SingleSignOn | null {
+export function singleSignOn(env: Record<string, string | undefined> = { SSO_ISSUER: setting("SSO_ISSUER"), SSO_CLIENT_ID: setting("SSO_CLIENT_ID"), SSO_NAME: setting("SSO_NAME") }): SingleSignOn | null {
   const issuer = env.SSO_ISSUER?.trim();
   const clientId = env.SSO_CLIENT_ID?.trim();
   if (!issuer && !clientId) return null;

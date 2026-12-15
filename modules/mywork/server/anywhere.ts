@@ -27,13 +27,13 @@
  * Runs only as the `anywhere` agent (its own principal; no session holds anywhere.agent) and the
  * follow-up job it queues, so neither a bridge nor a person can submit or redirect agent work.
  */
-import { s, type MutationCtx } from "@feltdb/feltkit";
+import { s, type MutationCtx, setting } from "@feltdb/feltkit";
 import { agentwork, app, interactions, invocations } from "./app.js";
 import { appendMessage } from "./assistant.js";
 import { moveInvocation } from "./invocationstate.js";
 import { announce } from "./interactions.js";
 import * as ops from "./_ops.js";
-import { answerWork, cancelWork, lookupWork, readWork, submitWork } from "./_agent.js";
+import { agentConnected, answerWork, cancelWork, lookupWork, readWork, submitWork } from "#agent";
 
 /** The AuthBoundry capability a person grants Anywhere Aide for taking their requests from a surface. */
 export const HANDOFF_CAPABILITY = "personalos.assistant.converse";
@@ -46,9 +46,9 @@ const MAX_DELAY_MS = 60_000;
 const WAITING_DELAY_MS = 5 * 60_000;
 const followFor = (kind: Kind) => (kind === "work" ? WORK_FOLLOW_FOR_MS : FOLLOW_FOR_MS);
 
-export const agentConnected = (): boolean => Boolean(process.env.PERSONALOS_AGENT_URL);
+export { agentConnected };
 const pollMs = () => {
-  const configured = Number(process.env.PERSONALOS_AGENT_POLL_MS);
+  const configured = Number(setting("PERSONALOS_AGENT_POLL_MS"));
   return Number.isFinite(configured) && configured > 0 ? configured : 2000;
 };
 

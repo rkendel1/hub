@@ -10,7 +10,7 @@ import { fail, s } from "@feltdb/feltkit";
 import type { ActionCtx } from "@feltdb/feltkit";
 import { app, outbox, PROPOSED_BY } from "./app.js";
 import { queue } from "./outbox.js";
-import { clockFor } from "./_clock.js";
+import { clockFor, validTimeZone } from "./_clock.js";
 import { after, eventSummaries, instant, isAddress, window, type EventSummary } from "./_google.js";
 
 const DAY = s.string({ pattern: "^\\d{4}-\\d{2}-\\d{2}$" });
@@ -62,12 +62,4 @@ export const create = app.mutation({
   },
 });
 
-const validZone = (zone: string | undefined) => {
-  if (!zone) return null;
-  try {
-    new Intl.DateTimeFormat("en-US", { timeZone: zone });
-    return zone;
-  } catch {
-    return null;
-  }
-};
+const validZone = (zone: string | undefined) => validTimeZone(zone);
