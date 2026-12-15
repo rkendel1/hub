@@ -6,8 +6,12 @@
  * answers from that person's delegation to Anywhere Aide alone (interactions.ts).
  */
 
-/** The AuthBoundry principal of a Anywhere Aide account: the requester, the delegator. */
-export const authorityPrincipal = (owner: string) => `user:${owner}`;
+/**
+ * The person a decision is on behalf of: the account's owner, the delegator. Named as a person, not as an
+ * AuthBoundry principal string, so the runtime maps it: FeltKit's server through `authority.principal`
+ * (`user:<id>`), an AppBoundry host as the AuthBoundry principal the person signed in as.
+ */
+export const authorityPrincipal = (owner: string) => ({ person: owner }) as const;
 
 /**
  * The capability each understood request needs. Conversation reading is its own capability: it reads
