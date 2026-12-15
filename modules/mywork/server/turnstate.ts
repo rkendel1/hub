@@ -4,6 +4,7 @@ import { app, conversations, memories, messages, settings, tasks } from "./app.j
 import { appendMessage } from "./assistant.js";
 import { relevance } from "./_interpret.js";
 import * as ops from "./_ops.js";
+import { byCodeUnit } from "./_text.js";
 
 /** Record the user's message (once per client id) in a conversation, creating the conversation if needed. */
 export const recordUser = app.mutation({
@@ -55,7 +56,7 @@ export const context = app.query({
     const all = await ctx.db.find(messages, { conversationId }, { orderBy: [{ field: "seq", direction: "asc" }] });
     const cut = all.findIndex((m) => m.id === before);
     const history = (cut >= 0 ? all.slice(0, cut) : all).filter((m) => !m.supersededBy && m.text).slice(-16).map((m) => ({ role: m.role, text: m.text }));
-    const open = (await ctx.db.find(tasks, { owner, status: "open" })).sort((a, b) => (a.due ?? "9999").localeCompare(b.due ?? "9999") || (a.priority === "high" ? -1 : 0) - (b.priority === "high" ? -1 : 0));
+    const open = (await ctx.db.find(tasks, { owner, status: "open" })).sort((a, b) => byCodeUnit(a.due ?? "9999", b.due ?? "9999") || (a.priority === "high" ? -1 : 0) - (b.priority === "high" ? -1 : 0));
     const mems = await ctx.db.find(memories, { owner });
     const ranked = mems.map((m) => ({ m, score: relevance(query, `${m.subject} ${m.content}`) })).sort((a, b) => b.score - a.score || b.m.updatedAt - a.m.updatedAt);
     const name = (await ctx.db.find(settings, { owner }))[0]?.name ?? null;
