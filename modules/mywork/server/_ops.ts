@@ -4,8 +4,7 @@
  * way. Each operation runs inside the calling mutation's transaction: the change, its read-back
  * verification, and its action record commit together or not at all.
  */
-import { createHash } from "node:crypto";
-import { fail } from "@feltdb/feltkit";
+import { fail, sha256Hex } from "@feltdb/feltkit";
 import type { MutationCtx } from "@feltdb/feltkit";
 import { actions, documents, memories, messages, projects, tasks } from "./app.js";
 import { instant, nextOccurrence, type Day } from "./_dates.js";
@@ -75,7 +74,7 @@ function canonical(value: unknown): string {
  * and required by actions:approve, so an approval names what was shown and nothing else runs under it.
  */
 export function proposalDigest(kind: string, input: Record<string, unknown>): string {
-  return createHash("sha256").update(canonical({ kind, input })).digest("hex");
+  return sha256Hex(canonical({ kind, input }));
 }
 
 /** A proposal's digest: the one stored with it, or for a record proposed before digests existed, computed now. */

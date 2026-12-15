@@ -33,7 +33,7 @@ import { releaseBudget } from "./researchstate.js";
 import { declaredCapabilities, describeDiscovery, PROSPECT_NEEDS, discover, type Discovery } from "./_capabilities.js";
 import { companyName, domainOf, outcomeOf, planQueries, productKnowledge, prospectsFrom, type StoredSource } from "./_research.js";
 import { providerOf } from "./_search.js";
-import { pageReader, type PageRead } from "./_pages.js";
+import { pageReader, type PageRead } from "#pages";
 import * as M from "./_researchmodel.js";
 import { appendMessage } from "./assistant.js";
 import * as ops from "./_ops.js";
@@ -52,7 +52,7 @@ export const RunView = s.object({
 });
 
 /** The page reader (feltkit/_pages.ts), and its test seam, re-exported where tests already import it. */
-export { PAGE_READER } from "./_pages.js";
+export { PAGE_READER } from "#pages";
 
 /**
  * Start research for an outcome stated in words. Discovery runs here (an action reads the platform's

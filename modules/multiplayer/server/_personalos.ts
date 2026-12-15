@@ -13,7 +13,7 @@
  * It never resolves who the sender is in PersonalOS (Resolver does, in PersonalOS) and never decides
  * what they may do (AuthBoundry does, in PersonalOS). Display names travel as presentation only.
  */
-import { fail } from "@feltdb/feltkit";
+import { fail, setting } from "@feltdb/feltkit";
 import { channelMembers, messages, participants } from "./app.js";
 import { currentSeats, PERSONALOS } from "./_ops.js";
 import { selectContext } from "./_context.js";
@@ -26,7 +26,7 @@ export const LIMITS = { thread: 40, channel: 25, dm: 15, chars: 1000, attachment
 
 /** Which Multiplayer installation this is (part of every external identity and idempotency key). */
 export function instance(): string {
-  return process.env.MULTIPLAYER_INSTANCE ?? process.env.FELTKIT_PUBLIC_URL ?? "multiplayer-development";
+  return setting("MULTIPLAYER_INSTANCE") ?? setting("FELTKIT_PUBLIC_URL") ?? "multiplayer-development";
 }
 
 const states = new Set(["completed", "failed", "cancelled", "refused"]);

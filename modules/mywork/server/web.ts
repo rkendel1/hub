@@ -19,7 +19,7 @@ import { s } from "@feltdb/feltkit";
 import type { ActionCtx } from "@feltdb/feltkit";
 import { api } from "../../../feltkit/_generated/api.js";
 import { app, pageReads, researchSources } from "./app.js";
-import { pageReader, type PageRead } from "./_pages.js";
+import { pageReader, type PageRead } from "#pages";
 import { SEARCH_PROVIDERS, type SearchResult } from "./_search.js";
 import * as ops from "./_ops.js";
 

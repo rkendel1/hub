@@ -5,20 +5,18 @@
  * WORKPLACE_ORIGIN names the organization's Workplace, if it has one: the header's "Workplace" link goes back to it
  * (src/navigation.ts). Both are configuration; no request changes them.
  */
-import { s } from "@feltdb/feltkit";
+import { s, setting } from "@feltdb/feltkit";
 import { app, orgAgents } from "./app.js";
 import { parseWorkplaceOrigin } from "../src/navigation.js";
-
-const env = (name: string): string | undefined => (typeof process !== "undefined" ? process.env?.[name] : undefined) || undefined;
 
 export const list = app.query({
   access: "meetings.agents.read",
   args: {},
   returns: s.object({ multiplayer: s.nullable(s.object({ url: s.string() })), eve: s.nullable(s.object({ name: s.string(), principalId: s.string() })), workplace: s.nullable(s.object({ origin: s.string() })) }),
   handler: async (ctx) => {
-    const url = env("MULTIPLAYER_URL") ?? env("EVE_APP_URL") ?? (ctx.environment.production ? null : "http://localhost:3000");
+    const url = setting("MULTIPLAYER_URL") ?? setting("EVE_APP_URL") ?? (ctx.environment.production ? null : "http://localhost:3000");
     const [eve] = ((await ctx.db.find(orgAgents, { status: "active" })) as any[]).filter((a) => a.connector === "eve");
-    const workplace = parseWorkplaceOrigin(env("WORKPLACE_ORIGIN"));
+    const workplace = parseWorkplaceOrigin(setting("WORKPLACE_ORIGIN"));
     return { multiplayer: url ? { url: url.replace(/\/$/, "") } : null, eve: eve ? { name: eve.name, principalId: eve.principalId } : null, workplace: workplace ? { origin: workplace } : null };
   },
 });

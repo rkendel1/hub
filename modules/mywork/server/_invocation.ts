@@ -16,8 +16,7 @@
  *
  * Pure: validation, limits and the digest that makes a resubmission idempotent.
  */
-import { createHash } from "node:crypto";
-import { s } from "@feltdb/feltkit";
+import { s, sha256Hex } from "@feltdb/feltkit";
 import { grouped } from "./_text.js";
 
 export const INVOCATION_CONTRACT = "personalos.invocation/1" as const;
@@ -177,7 +176,7 @@ export function normalizeInvocation(e: {
     returnTo = { kind: "page", url };
   }
   // What makes two submissions the same invocation: everything the person sent, as normalized.
-  const digest = createHash("sha256").update(JSON.stringify({ surface, instruction, context, submittedAt: e.submittedAt, conversationId: conversationId ?? null, ...(returnTo.kind === "page" ? { returnTo } : {}) })).digest("hex");
+  const digest = sha256Hex(JSON.stringify({ surface, instruction, context, submittedAt: e.submittedAt, conversationId: conversationId ?? null, ...(returnTo.kind === "page" ? { returnTo } : {}) }));
   return { invocationId: e.invocationId, surface, instruction, context, submittedAt: e.submittedAt, ...(e.timeZone ? { timeZone: e.timeZone } : {}), ...(conversationId ? { conversationId } : {}), ...(sourceUrl ? { sourceUrl } : {}), returnTo, digest };
 }
 
