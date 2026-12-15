@@ -157,7 +157,7 @@ test("ACCEPTANCE: \"Find me some new customers for FeltKit\" is discovered, auth
     assert.equal(discovery.source, CATALOG ? "ctx.agent.catalog" : "ctx.agent.tools", "the platform's catalog when FeltKit provides it");
     if (CATALOG) assert.ok(discovery.capabilitiesSeen > 9, `more than the nine model tools (${discovery.capabilitiesSeen})`);
     assert.deepEqual(discovery.needs.map((n: any) => [n.need, n.state, n.capability]), [["web search", "available", "websearch.search"], ["page retrieval", "available", null], ["contact research", "connectable", null]]);
-    if (CATALOG) assert.deepEqual(discovery.needs[0].alternatives.map((a: any) => [a.capability, a.state]), [["websearch.search", "available"], ["openaisearch.search", "needs-configuration"]], "the other provider is known, and why it is not used");
+    if (CATALOG) assert.deepEqual(discovery.needs[0].alternatives.map((a: any) => [a.capability, a.state]), [["websearch.search", "available"], ["openaisearch.search", "needs-configuration"], ["appportsearch.search", "needs-configuration"]], "the other providers are known, and why they are not used");
     if (!CATALOG) assert.match(discovery.needs[0].problems[0], /first call will tell/, "without the catalog, available means declared, and says so");
     assert.ok(started.profile.statements.length === 1, "the profile is the person's own statement about FeltKit");
     let text = await transcript(t, r.conversationId);

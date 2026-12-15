@@ -1,0 +1,129 @@
+diff --git a/modules/mywork/server/_capabilities.ts b/modules/mywork/server/_capabilities.ts
+index 2b0842c..4f0d30f 100644
+--- a/modules/mywork/server/_capabilities.ts
++++ b/modules/mywork/server/_capabilities.ts
+@@ -58,7 +58,7 @@ export interface Discovery {
+ 
+ /** What finding prospects needs. Storage is Anywhere Aide's own (research runs, sources, prospects). */
+ export const PROSPECT_NEEDS: Need[] = [
+-  { need: "web search", purpose: "find companies in the product's space, with the pages that say so", required: true, capabilities: ["websearch.search", "openaisearch.search"] },
++  { need: "web search", purpose: "find companies in the product's space, with the pages that say so", required: true, capabilities: ["websearch.search", "openaisearch.search", "appportsearch.search"] },
+   { need: "page retrieval", purpose: "read a company's own pages to verify what search results say", required: false, capabilities: [], builtin: "Anywhere Aide page reader (public pages only; honours robots.txt)" },
+   { need: "contact research", purpose: "identify who decides; not needed to find prospects, and outreach always waits for your approval", required: false, capabilities: [] },
+ ];
+diff --git a/modules/mywork/server/_search.ts b/modules/mywork/server/_search.ts
+index 7a8b1fc..7da62c0 100644
+--- a/modules/mywork/server/_search.ts
++++ b/modules/mywork/server/_search.ts
+@@ -53,6 +53,13 @@ export const SEARCH_PROVIDERS: SearchProvider[] = [
+     }),
+     results: openAiResults,
+   },
++  {
++    capability: "appportsearch.search",
++    provider: "appport-search",
++    textKind: "search-snippet",
++    input: (q) => ({ q, sources: ["index", "web"], limit: 10 }),
++    results: appportSearchResults,
++  },
+ ];
+ 
+ export const providerOf = (capability: string | null) => SEARCH_PROVIDERS.find((p) => p.capability === capability) ?? null;
+@@ -75,6 +82,29 @@ export function braveResults(output: unknown): SearchResult[] {
+   });
+ }
+ 
++/**
++ * AppPort Search's answer (`results[]`: title, url, description, source "index" or "web", labels). A result
++ * without an http(s) URL (an MCP server known only by its registry entry, say) is not a page research can cite,
++ * so it is left out. Its labels (verified, self-declared, unverified, provider-result) are kept beside the text.
++ */
++export function appportSearchResults(output: unknown): SearchResult[] {
++  const results = (output as { results?: unknown[] } | null)?.results;
++  if (!Array.isArray(results)) return [];
++  const seen = new Set<string>();
++  return results.flatMap((r) => {
++    const x = r as { title?: unknown; url?: unknown; description?: unknown; labels?: unknown; source?: unknown };
++    if (typeof x.url !== "string" || !/^https?:\/\//.test(x.url) || seen.has(x.url)) return [];
++    seen.add(x.url);
++    const labels = Array.isArray(x.labels) ? x.labels.filter((l): l is string => typeof l === "string").slice(0, 8) : [];
++    return [{
++      title: typeof x.title === "string" && x.title ? strip(x.title).slice(0, 300) : x.url,
++      url: x.url.slice(0, 1000),
++      description: typeof x.description === "string" ? strip(x.description).slice(0, 2000) : "",
++      ...(labels.length ? { extra: [`AppPort Search ${x.source === "web" ? "web result" : "index"}: ${labels.join(", ")}`] } : {}),
++    }];
++  });
++}
++
+ /** A URL without the tracking parameters search providers add (utm_*). */
+ export function cleanUrl(url: string): string {
+   try {
+diff --git a/modules/mywork/server/app.ts b/modules/mywork/server/app.ts
+index e4fdc06..2511cb0 100644
+--- a/modules/mywork/server/app.ts
++++ b/modules/mywork/server/app.ts
+@@ -104,6 +104,37 @@ export const websearch = app.integration("websearch", {
+   },
+ });
+ 
++/**
++ * AppPort Search (@appport/search), a self-hosted search service the operator runs: `POST /v1/search` with
++ * `sources: ["index", "web"]` returns what its own ledger holds (with evidence and verification labels) first,
++ * then its web results when its operator enabled a web provider. A key with `search.read` (and `search.web` for
++ * web results) is the credential `appportsearch` (FELTKIT_CREDENTIAL_APPPORTSEARCH), sent as a bearer token;
++ * APPPORT_SEARCH_URL is the service's base URL. Hub's code never sees the key; the web provider's own key stays
++ * with the Search service. It is a third provider of the same need (_search.ts reads its answer).
++ */
++export const appportsearch = app.integration("appportsearch", {
++  description: "AppPort Search: its indexed resources with evidence, then web results when its operator enabled them.",
++  baseUrl: { env: "APPPORT_SEARCH_URL" },
++  credential: "credential-ref:appportsearch",
++  timeoutMs: 20000,
++  operations: {
++    search: {
++      method: "POST",
++      path: "/v1/search",
++      readOnly: true,
++      input: {
++        q: s.string({ minLength: 1, maxLength: 400 }),
++        sources: s.array(s.enum(["index", "web"] as const), { minItems: 1, maxItems: 2 }),
++        limit: s.integer({ minimum: 1, maximum: 50 }),
++      },
++      output: s.record(s.unknown()),
++      effect: "observation",
++      access: "mywork.research.search",
++      description: "Search the index and the web through AppPort Search; reading only.",
++    },
++  },
++});
++
+ /**
+  * Web search from OpenAI (the Responses API with its `web_search` tool), the other provider of the same
+  * need (feltkit/_search.ts reads its answer as results). OPENAISEARCH_URL: https://api.openai.com, or any
+diff --git a/modules/mywork/server/web.ts b/modules/mywork/server/web.ts
+index 7f45b55..d90a24c 100644
+--- a/modules/mywork/server/web.ts
++++ b/modules/mywork/server/web.ts
+@@ -44,7 +44,7 @@ export async function searchWeb(ctx: ActionCtx, query: string, limit = 6): Promi
+   }
+   return {
+     ok: false,
+-    reason: `No web search provider is configured on this server (tried ${skipped.join(", ")}). An operator enables one: WEBSEARCH_URL with the credential websearch (Brave Search API), or OPENAISEARCH_URL with the credential openaisearch.`,
++    reason: `No web search provider is configured on this server (tried ${skipped.join(", ")}). An operator enables one: WEBSEARCH_URL with the credential websearch (Brave Search API), OPENAISEARCH_URL with the credential openaisearch, or APPPORT_SEARCH_URL with the credential appportsearch (AppPort Search).`,
+   };
+ }
+ 
+diff --git a/modules/mywork/tests/research.test.ts b/modules/mywork/tests/research.test.ts
+index edcf3bb..1b9ae11 100644
+--- a/modules/mywork/tests/research.test.ts
++++ b/modules/mywork/tests/research.test.ts
+@@ -157,7 +157,7 @@ test("ACCEPTANCE: \"Find me some new customers for FeltKit\" is discovered, auth
+     assert.equal(discovery.source, CATALOG ? "ctx.agent.catalog" : "ctx.agent.tools", "the platform's catalog when FeltKit provides it");
+     if (CATALOG) assert.ok(discovery.capabilitiesSeen > 9, `more than the nine model tools (${discovery.capabilitiesSeen})`);
+     assert.deepEqual(discovery.needs.map((n: any) => [n.need, n.state, n.capability]), [["web search", "available", "websearch.search"], ["page retrieval", "available", null], ["contact research", "connectable", null]]);
+-    if (CATALOG) assert.deepEqual(discovery.needs[0].alternatives.map((a: any) => [a.capability, a.state]), [["websearch.search", "available"], ["openaisearch.search", "needs-configuration"]], "the other provider is known, and why it is not used");
++    if (CATALOG) assert.deepEqual(discovery.needs[0].alternatives.map((a: any) => [a.capability, a.state]), [["websearch.search", "available"], ["openaisearch.search", "needs-configuration"], ["appportsearch.search", "needs-configuration"]], "the other providers are known, and why they are not used");
+     if (!CATALOG) assert.match(discovery.needs[0].problems[0], /first call will tell/, "without the catalog, available means declared, and says so");
+     assert.ok(started.profile.statements.length === 1, "the profile is the person's own statement about FeltKit");
+     let text = await transcript(t, r.conversationId);

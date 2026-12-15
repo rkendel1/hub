@@ -44,7 +44,7 @@ export async function searchWeb(ctx: ActionCtx, query: string, limit = 6): Promi
   }
   return {
     ok: false,
-    reason: `No web search provider is configured on this server (tried ${skipped.join(", ")}). An operator enables one: WEBSEARCH_URL with the credential websearch (Brave Search API), or OPENAISEARCH_URL with the credential openaisearch.`,
+    reason: `No web search provider is configured on this server (tried ${skipped.join(", ")}). An operator enables one: WEBSEARCH_URL with the credential websearch (Brave Search API), OPENAISEARCH_URL with the credential openaisearch, or APPPORT_SEARCH_URL with the credential appportsearch (AppPort Search).`,
   };
 }
 

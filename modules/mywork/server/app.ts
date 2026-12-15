@@ -105,6 +105,37 @@ export const websearch = app.integration("websearch", {
 });
 
 /**
+ * AppPort Search (@appport/search), a self-hosted search service the operator runs: `POST /v1/search` with
+ * `sources: ["index", "web"]` returns what its own ledger holds (with evidence and verification labels) first,
+ * then its web results when its operator enabled a web provider. A key with `search.read` (and `search.web` for
+ * web results) is the credential `appportsearch` (FELTKIT_CREDENTIAL_APPPORTSEARCH), sent as a bearer token;
+ * APPPORT_SEARCH_URL is the service's base URL. Hub's code never sees the key; the web provider's own key stays
+ * with the Search service. It is a third provider of the same need (_search.ts reads its answer).
+ */
+export const appportsearch = app.integration("appportsearch", {
+  description: "AppPort Search: its indexed resources with evidence, then web results when its operator enabled them.",
+  baseUrl: { env: "APPPORT_SEARCH_URL" },
+  credential: "credential-ref:appportsearch",
+  timeoutMs: 20000,
+  operations: {
+    search: {
+      method: "POST",
+      path: "/v1/search",
+      readOnly: true,
+      input: {
+        q: s.string({ minLength: 1, maxLength: 400 }),
+        sources: s.array(s.enum(["index", "web"] as const), { minItems: 1, maxItems: 2 }),
+        limit: s.integer({ minimum: 1, maximum: 50 }),
+      },
+      output: s.record(s.unknown()),
+      effect: "observation",
+      access: "mywork.research.search",
+      description: "Search the index and the web through AppPort Search; reading only.",
+    },
+  },
+});
+
+/**
  * Web search from OpenAI (the Responses API with its `web_search` tool), the other provider of the same
  * need (feltkit/_search.ts reads its answer as results). OPENAISEARCH_URL: https://api.openai.com, or any
  * service answering the same request (Vercel AI Gateway: https://ai-gateway.vercel.sh, with

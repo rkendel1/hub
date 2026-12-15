@@ -12,6 +12,7 @@ Target: `https://hub.boundry.company`. Nothing is deployed until it is explicitl
 | `AUTHBOUNDRY_URL`, `AUTHBOUNDRY_APPLICATION` and the `credential-ref:authboundry-check` credential | delegated authority for My Work (keep the existing application id) |
 | model reference (`ref://prod/personalos/model`) | the assistant's model, changeable without a redeploy |
 | integrations' credentials (Google, Resolver, Slack, Jira, EVE) | per module, as before |
+| web search for research: `WEBSEARCH_URL` + credential `websearch` (Brave), `OPENAISEARCH_URL` + `openaisearch`, or `APPPORT_SEARCH_URL` + `appportsearch` (an AppPort Search service; its key needs `search.read`, and `search.web` for web results) | the first one configured is used; none configured, research says so |
 
 ## Before opening
 
