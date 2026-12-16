@@ -23,6 +23,7 @@ import { clockFor, offsetFor, type Clock } from "./_clock.js";
 import { outcomeOf } from "./_research.js";
 import { retryResearch, startResearch } from "./research.js";
 import { agentConnected } from "./anywhere.js";
+import { eveRequest } from "./_eve.js";
 import { routeOf } from "./_route.js";
 import { declaredCapabilities, PROSPECT_NEEDS, describeDiscovery, discover } from "./_capabilities.js";
 import { recentMail } from "./email.js";
@@ -205,6 +206,24 @@ export const turn = app.action({
   returns: Result,
   handler: async (ctx, { conversationId, clientId, text }) => {
     const clock = clockFor(ctx.auth.context.timeZone);
+    // A message the person addressed to the organization's EVE ("ask Eve to …") goes to her; her answer arrives by a job.
+    const forEve = eveRequest(text);
+    if (forEve && ctx.auth.has("mywork.agentwork.write")) {
+      const user = await ctx.runMutation(api.mywork_turnstate.recordUser, { ...(conversationId ? { conversationId } : {}), clientId, text });
+      let runId: string | undefined;
+      let problem: string | undefined;
+      try {
+        const out = (await ctx.integrations.invoke("eveapi.ask", { message: forEve, source: "Boundry Hub", idempotencyKey: user.messageId })) as { run?: { id?: unknown }; lastRun?: { id?: unknown } };
+        const id = out.run?.id ?? out.lastRun?.id;
+        if (typeof id === "string" && id) runId = id;
+        else problem = "her answer had no run to follow";
+      } catch (error) {
+        const e = error as { code?: string; message?: string };
+        problem = `${e.code ?? "error"}: ${String(e.message ?? error)}`.slice(0, 400);
+      }
+      const replyId = await ctx.runMutation(api.mywork_eve.asked, { conversationId: user.conversationId, key: user.messageId, ...(runId ? { runId } : {}), ...(problem ? { problem } : {}) });
+      return { mode: "agent" as const, conversationId: user.conversationId, messageId: user.messageId, replyId, replayed: false, reason: runId ? "asked Eve" : problem };
+    }
     // Work that needs durable, multi-step execution goes to the person's agent, when one is connected and
     // they may hand work to it; the rules decide (feltkit/_route.ts), never a model. Everything else stays.
     const route = routeOf(text);

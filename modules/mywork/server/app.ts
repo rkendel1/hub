@@ -303,6 +303,33 @@ export const calendar = app.integration("calendar", {
   },
 });
 
+/**
+ * The organization's EVE (feltkit/eve.ts), through EVE's public API: start a session with what the person asked her, and
+ * read how that run went. EVE_APP_URL is her address; the credential `eveapi` is an API key her administrator issued to
+ * Hub. Not exposed as a capability: only a message the person addressed to her reaches it.
+ */
+export const eveApi = app.integration("eveapi", {
+  description: "The organization's EVE: ask her for work, and read her answer.",
+  baseUrl: { env: "EVE_APP_URL", development: "http://127.0.0.1:3300" },
+  credential: "credential-ref:eveapi",
+  timeoutMs: 15000,
+  expose: false,
+  operations: {
+    ask: {
+      method: "POST", path: "/v1/sessions",
+      input: { message: s.string({ minLength: 1, maxLength: 8000 }), source: s.string({ maxLength: 120 }), idempotencyKey: s.string({ minLength: 1, maxLength: 120 }) },
+      output: s.record(s.unknown()), effect: "consequential", access: "mywork.agentwork.write",
+      description: "Start a session of the organization's EVE with a message.",
+    },
+    run: {
+      method: "GET", path: "/v1/runs/{id}",
+      input: { id: s.string({ pattern: "^[A-Za-z0-9_-]{1,160}$" }) },
+      output: s.record(s.unknown()), effect: "observation", access: "mywork.agentwork.write",
+      description: "How one request to EVE went, and her reply.",
+    },
+  },
+});
+
 const owner = s.string({ minLength: 1 });
 
 /** A file the owner keeps. The bytes live in AppPort Services Files (`fileId`); this record says whose and what for. */
