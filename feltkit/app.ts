@@ -167,7 +167,7 @@ export const app = feltkit({
         "maintenance.sweep": "meetings_maintenance:sweep", "agents.notify": "meetings_orgagents:notify",
         "reminder.fire": "mywork_reminders:fire", "checkin.fire": "mywork_checkins:fire", "review.fire": "mywork_weekly:fire",
         "research.step": "mywork_research:step", "invocation.process": "mywork_invocations:process", "x.poll": "mywork_xsurface:poll",
-        "x.reply": "mywork_xsurface:deliver", "anywhere.follow": "mywork_anywhere:follow", "outbox.deliver": "mywork_outbox:deliver",
+        "x.reply": "mywork_xsurface:deliver", "anywhere.follow": "mywork_anywhere:follow", "outbox.deliver": "mywork_outbox:deliver", "eve.follow": "mywork_eve:follow",
       },
     },
     // Signed outbound events to endpoints an operator registers (My Work).
