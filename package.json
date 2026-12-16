@@ -18,7 +18,7 @@
     "@appport/resolver-client": "0.3.2",
     "@authboundry/local": "0.2.0",
     "@feltdb/core": "0.27.0",
-    "@feltdb/feltkit": "0.6.7",
+    "@feltdb/feltkit": "0.6.8",
     "@stack-ui/core": "0.13.0",
     "@stack-ui/react": "0.13.0",
     "@stack-ui/tokens": "0.13.0",
