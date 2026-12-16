@@ -1,7 +1,7 @@
 {
   "name": "boundry-hub",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Boundry Hub: one application for your work. Sign in once; My Work, Meetings and Workspaces are modules of the same app, each keeping its own rules.",
   "type": "module",
   "scripts": {
