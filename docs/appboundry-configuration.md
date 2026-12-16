@@ -36,6 +36,25 @@ There are five kinds:
 | `PERSONALOS_PAGE_READER_ALLOW_HOSTS`, `NODE_ENV` | not on AppBoundry | `_pages.ts` is server-only; in the artifact `#pages` reads nothing. AppBoundry's `origins: "granted"` destination is the platform contract for an operator-approved list of origins, but FeltKit does not expose it yet |
 | `REQUIRE_REAL_AUTHBOUNDRY`, `AUTHBOUNDRY_CLI_PATH`, `MP_TARGET`, `PERSONALOS_TEST_MODEL`, `RESOLVER_API_KEY` | tests only | not read by the application |
 
+## Building and signing in
+
+`npx feltkit build --target appboundry`, or `npx feltkit deploy --target appboundry`, builds Hub without built-in
+accounts, which an AppBoundry host does not serve. Every other build keeps them. `feltkit/_target.ts` decides, from
+`--target` or the remembered deploy target, for both the backend and the frontend.
+
+On managed AppBoundry, signed-out people get a **Sign in** link to `/_appboundry/auth/sign-in`. On
+`appboundry-self-hosted` they get the form for an operator-issued session. To let people in on managed AppBoundry:
+
+1. Bind the application to its AuthBoundry, with `signInRedirectUri` set to
+   `https://<the app's host>/_appboundry/auth/callback`.
+2. Give each person a role. AuthBoundry says who a person is; their roles come from this installation's user record
+   **with the same id as their AuthBoundry principal**. A person who signs in without one has no roles and can do
+   nothing: `appboundry admin users add <AuthBoundry principal id> --role member` (add `--role admin` for operators).
+
+Hidden in an artifact, because it does not serve them: e-mailed invitations, password and account settings, connected
+surfaces (inbound webhooks), API key instructions, and recurring schedules (the Meetings sweep is run by hand). Daily
+check-ins and weekly reviews stay: they are delayed jobs, which the host runs.
+
 ## What a change does
 
 - **A setting.** Changing it is a new configuration revision. The agent restarts the runtime with the new file.

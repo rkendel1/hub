@@ -12,6 +12,7 @@ import { api } from "../feltkit/_generated/api.js";
 import { workspaceHref, workspaceLocation, type WorkspaceLocation } from "../modules/multiplayer/src/navigation";
 import { go } from "./routes";
 import { enterWorkspace } from "./enter-workspace";
+import { onArtifact } from "./target";
 
 export type NavEntry = { id: string; label: ReactNode; href: string; icon?: IconName; group?: string; meta?: ReactNode; current?: boolean; attrs?: Record<string, string> };
 
@@ -60,7 +61,7 @@ export function useWorkspaceNavigation(signedIn: boolean, onWorkspacesPage: bool
     const group = ws.data.name;
     if (!guest) entries.push(entry("canvas", "Workspace canvas", { kind: "canvas" }, group, { icon: "layers" }));
     entries.push(entry("people", `People · ${ws.data.members.length}`, { kind: "members" }, group, { icon: "users" }));
-    if (tenant.settings?.can?.manageMembers) entries.push(entry("invite", "Invite people", { kind: "invite" }, group, { icon: "user" }));
+    if (!onArtifact && tenant.settings?.can?.manageMembers) entries.push(entry("invite", "Invite people", { kind: "invite" }, group, { icon: "user" }));
     const mentions = inbox.data?.length ?? 0;
     entries.push(entry("mentions", "Mentions", { kind: "inbox" }, group, { icon: "bell", ...(mentions ? { meta: String(mentions) } : {}) }));
     if (!guest) entries.push(entry("activity", "Activity", { kind: "activity" }, group, { icon: "activity" }));

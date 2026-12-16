@@ -39,6 +39,10 @@
     "node": ">=26"
   },
   "imports": {
+    "#target": {
+      "appboundry": "./feltkit/_target_artifact.ts",
+      "default": "./feltkit/_target.ts"
+    },
     "#pages": {
       "appboundry": "./modules/mywork/server/_pages_artifact.ts",
       "default": "./modules/mywork/server/_pages.ts"

@@ -1,4 +1,5 @@
 /** Today, Tasks, Memory, Projects, Activity and Settings: each a live view of durable state. */
+import { onArtifact } from "../../../src/target";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { useAction, useFeltKit, useMutation, useQuery } from "@feltdb/feltkit/react";
 import { api } from "../../../feltkit/_generated/api.js";
@@ -518,7 +519,8 @@ export function Settings({ onError, dashboard, principal, onSignOut, children }:
           {/^(localhost|127\.0\.0\.1)$/.test(location.hostname) && <p className="muted small">This is a development address. Deploy the app (see the README) to use the extension anywhere.</p>}
         </section>
       )}
-      <ConnectedSurfaces onError={onError} />
+      {/* Connected surfaces report back through inbound webhooks, which an AppBoundry artifact does not serve. */}
+      {!onArtifact && <ConnectedSurfaces onError={onError} />}
       <Permissions onError={onError} />
       <section>
         <h2>Weekly review</h2>

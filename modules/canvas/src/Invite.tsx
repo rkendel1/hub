@@ -3,6 +3,8 @@
  * reaches server logs or Referer headers; the client sends it only to inspectInvitation and acceptInvitation.
  * Accepting creates a grant; the link itself is never an authorization and works once.
  */
+import { SignInLink } from "../../../src/authboundry";
+import { signInWithAuthBoundry } from "../../../src/target";
 import { useEffect, useState, type ReactNode } from "react";
 import { useMutation, useQueryState } from "@feltdb/feltkit/react";
 import { Alert, Button, Loading, PageHeader } from "@stack-ui/react";
@@ -32,7 +34,7 @@ export function Invite({ signedIn, onError }: { signedIn: boolean; onError: (e: 
   const [busy, setBusy] = useState(false);
 
   if (token.length < 16) return <Box title="No invitation here">This address carries no invitation token.</Box>;
-  if (!signedIn) return <Box title="You have been invited">Sign in (top right) to see the invitation and accept it. The invitation is for a signed-in person; the link alone grants nothing.</Box>;
+  if (!signedIn) return <Box title="You have been invited">{signInWithAuthBoundry ? <><p>Sign in to see the invitation and accept it. The invitation is for a signed-in person; the link alone grants nothing.</p><SignInLink /></> : "Sign in (top right) to see the invitation and accept it. The invitation is for a signed-in person; the link alone grants nothing."}</Box>;
   if (info.error) {
     const reason = (info.error.details as { reason?: string } | undefined)?.reason;
     return <Box title="This invitation cannot be used">{REASONS[reason ?? ""] ?? info.error.message}</Box>;

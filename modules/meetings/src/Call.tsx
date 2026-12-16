@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { onArtifact } from "../../../src/target";
 import { useFeltKit, useMutation, useQueryState } from "@feltdb/feltkit/react";
 import { api } from "../../../feltkit/_generated/api.js";
 import { startRecorder, saveBlob, type Recorder } from "./recorder";
@@ -823,14 +824,15 @@ function AgentsPanel({ code, agents, access, policy, isHost, onError }: { code: 
           {agents.length ? `${agents.map((a) => a.name).join(", ")} ${agents.length === 1 ? "is" : "are"} attending.` : "No agents are attending."} Agents join as participants without media: they read the live transcript and chat, post messages, and leave notes for the recap. They never keep a call open on their own.
         </p>
         {(access === "invited" || policy === "approved") && <p className="small-text warn-text">Once an administrator has registered the agent, the host approves it for this meeting: add the agent's id (e.g. <code>claude</code>) to the invited ids in People, or allow any agent with the link. Registration is required either way.</p>}
-        {steps.map((s) => (
+        {onArtifact && <p className="small-text muted">Connecting a new agent is done by this deployment’s operator. API keys aren’t available here.</p>}
+        {!onArtifact && steps.map((s) => (
           <div key={s.label} className="stack">
             <span className="small-text muted">{s.label}</span>
             {s.cmd && <code className="block">{s.cmd}</code>}
             {s.cmd && <button className="secondary small" onClick={() => void navigator.clipboard?.writeText(s.cmd)}>Copy</button>}
           </div>
         ))}
-        <p className="small-text muted">In production, issue an API key (Studio → Services → API keys); keys hold the agent role. MCP tools the agent gets: meetings_*, chat_send, chat_react, notes_add, actions_add/update/list, decisions_add/list, summaries_save/get, search_find, inbox_list.</p>
+        {!onArtifact && <p className="small-text muted">In production, issue an API key (Studio → Services → API keys); keys hold the agent role. MCP tools the agent gets: meetings_*, chat_send, chat_react, notes_add, actions_add/update/list, decisions_add/list, summaries_save/get, search_find, inbox_list.</p>}
       </div>
     </div>
   );
