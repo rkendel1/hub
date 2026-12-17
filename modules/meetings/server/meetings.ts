@@ -14,6 +14,55 @@ const Summary = MeetingOut.extend({
   lastCallAt: s.optional(s.number()),
 });
 
+/**
+ * Who can be invited by name or e-mail: the people of the caller's current workspace, as FeltKit's membership directory
+ * knows them (ctx.tenancy.members). Hub keeps no second directory: an address resolves only to a member whose address
+ * the directory holds, and an invitation still names that member's principal id, which is what `mayAttend` checks.
+ */
+type Directory = Array<{ principalId: string; type: string; displayName?: string; email?: string | null }>;
+async function workspaceDirectory(ctx: any): Promise<Directory> {
+  if (!ctx.tenancy) return [];
+  return (await ctx.tenancy.members()) as Directory;
+}
+const EMAIL = /^[^\s@,]+@[^\s@,]+\.[^\s@,]+$/u;
+
+/**
+ * Invitees as the host typed or picked them: principal ids, or e-mail addresses of people in the workspace. An address
+ * no member has is refused with what to do, never stored as a guess: inviting someone new to the organization is the
+ * workspace's invitation, not the meeting's.
+ */
+export async function resolveInvitees(ctx: any, entries: readonly string[], hostId: string): Promise<string[]> {
+  const typed = [...new Set(entries.map((x) => x.trim()).filter(Boolean))];
+  const addresses = typed.filter((x) => EMAIL.test(x));
+  let byAddress = new Map<string, string>();
+  if (addresses.length) {
+    const directory = await workspaceDirectory(ctx);
+    const ids = new Set(directory.map((m) => m.principalId));
+    byAddress = new Map(directory.filter((m) => m.type === "user" && m.email).map((m) => [m.email!.toLowerCase(), m.principalId]));
+    // A principal id that happens to look like an address stays an id.
+    for (const id of ids) if (EMAIL.test(id)) byAddress.set(id.toLowerCase(), id);
+    const unknown = addresses.filter((a) => !byAddress.has(a.toLowerCase()));
+    if (unknown.length)
+      fail("INVALID_ARGUMENT", `No one in this workspace has the address ${unknown.join(", ")}. Invite them to the workspace first (Workspaces → Invite people); once they have joined, invite them here.`);
+  }
+  return [...new Set(typed.map((x) => (EMAIL.test(x) ? byAddress.get(x.toLowerCase())! : x)))].filter((x) => x !== hostId);
+}
+
+/** The people a host can invite: the current workspace's people, with the address the directory holds (none for agents). */
+export const invitees = app.query({
+  access: "meetings.meetings.create",
+  args: {},
+  returns: s.array(s.object({ id: s.string(), name: s.string(), email: s.nullable(s.string()) })),
+  handler: async (ctx) => {
+    const me = ctx.auth.requirePrincipal();
+    if (kindOf(me) === "agent") fail("FORBIDDEN", "Agents attend meetings; people invite.");
+    return (await workspaceDirectory(ctx))
+      .filter((m) => m.type === "user" && m.principalId !== me.id)
+      .map((m) => ({ id: m.principalId, name: m.displayName ?? m.email ?? m.principalId, email: m.email ?? null }))
+      .sort((a, b) => (a.name.toLowerCase() < b.name.toLowerCase() ? -1 : 1));
+  },
+});
+
 /** Meetings you host or are invited to, soonest scheduled first, then most recent. */
 export const list = app.query({
   access: "meetings.meetings.read",
@@ -51,7 +100,7 @@ export const create = app.mutation({
     if (kindOf(me) === "agent") fail("FORBIDDEN", "Agents attend meetings; people create them.");
     let code = newCode();
     for (let i = 0; i < 5 && (await ctx.db.find(meetings, { code }, { limit: 1 })).length; i++) code = newCode();
-    const guests = [...new Set((invited ?? []).map((x: string) => x.trim()).filter((x: string) => x && x !== me.id))];
+    const guests = await resolveInvitees(ctx, invited ?? [], me.id);
     const record = { code, title: title.trim(), hostId: me.id, hostName: nameOf(me), access: access ?? "link", invited: guests, agents: agents ?? "approved", ...(scheduledFor ? { scheduledFor } : {}), createdAt: Date.now() };
     const id = await ctx.db.insert(meetings, record);
     await kickJanitor(ctx);
@@ -72,7 +121,7 @@ export const update = app.mutation({
     const meeting = await meetingFor(ctx, args.code);
     const me = ctx.auth.requirePrincipal();
     if (meeting.hostId !== me.id) fail("FORBIDDEN", "Only the host can change this meeting.");
-    const invited = args.invited ? [...new Set(args.invited.map((x: string) => x.trim()).filter((x: string) => x && x !== me.id))] : meeting.invited;
+    const invited = args.invited ? await resolveInvitees(ctx, args.invited, me.id) : meeting.invited;
     for (const recipient of invited.filter((x: string) => !meeting.invited.includes(x))) {
       ctx.afterCommit.notifications.send({ recipient, type: "meeting.invited", title: `${nameOf(me)} invited you to "${meeting.title}"`, data: { code: meeting.code }, idempotencyKey: `invite:${meeting.id}:${recipient}` });
     }

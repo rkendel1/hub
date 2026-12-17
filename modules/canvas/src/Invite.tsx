@@ -59,7 +59,7 @@ export function Invite({ signedIn, onError }: { signedIn: boolean; onError: (e: 
       )}
       <div className="collab-space-row">
         {enough ? (
-          <Button variant="primary" label="Open the workspace" onClick={() => (history.replaceState(null, "", "/invite"), navigate(i.workspace.path))} />
+          <Button variant="primary" label="Open the board" onClick={() => (history.replaceState(null, "", "/invite"), navigate(i.workspace.path))} />
         ) : (
           i.usable && (
             <Button
