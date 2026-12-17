@@ -38,6 +38,8 @@ const MEETINGS_MEMBER = [
   "meetings.meetings.*", "meetings.agents.read", "meetings.agents.add", "meetings.observations.*", "meetings.chat.*", "meetings.captions.*",
   "meetings.notes.*", "meetings.signal.*", "meetings.media.*", "meetings.actions.*", "meetings.decisions.*", "meetings.summaries.*",
   "meetings.search.*", "meetings.recording.*", "meetings.ai.*",
+  // The organization's EVE asked through the eve integration, where Hub's administrators placed her (feltkit/orgeve.ts).
+  "meetings.eve.work",
   // A person's chat line queues the agents.notify job as that person, and it runs as them (the handler re-checks).
   "jobs.create", "jobs.execute", "files.delete", "notifications.*", "feltkit.agent.*",
 ];

@@ -222,7 +222,7 @@ export const eveApp = app.integration("eve", {
       input: { ...AppPortRequest, input: s.object({ message: s.string({ minLength: 1, maxLength: 8000 }), reference: s.optional(s.string({ maxLength: 300 })), idempotencyKey: s.optional(s.string({ maxLength: 120 })) }) },
       output: AppPortResponse,
       effect: "consequential",
-      access: "orgeve.use",
+      access: "meetings.eve.work",
       expose: false, // only through feltkit/orgeve.ts's jobs, for a request a person made in a conversation
     },
     read: {
@@ -232,7 +232,7 @@ export const eveApp = app.integration("eve", {
       output: AppPortResponse,
       effect: "observation",
       readOnly: true, // AppPort takes every request, reads included, as a POST
-      access: "orgeve.use",
+      access: "meetings.eve.work",
       expose: false,
     },
   },
