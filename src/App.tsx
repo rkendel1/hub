@@ -31,6 +31,7 @@ import { Call } from "../modules/meetings/src/Call";
 import { Recap } from "../modules/meetings/src/Recap";
 import { Settings as MeetingsSettings } from "../modules/meetings/src/Settings";
 import { AgentRegistry } from "../modules/meetings/src/AgentRegistry";
+import { OrgEveSettings } from "./pages/org-eve";
 // Workspaces (Canvas)
 import { Home as CanvasHome } from "../modules/canvas/src/Home";
 import { Invite } from "../modules/canvas/src/Invite";
@@ -214,6 +215,7 @@ function Signed({ route, me, isMeetingsAdmin, onError, dashboard, onSignOut, ope
   // A question asked from another screen opens a new conversation with it.
   const ask = (text: string) => void send({ text, ...clientDay() }).then((r) => openConversation(r.conversationId)).catch(onError);
   const mywork = (child: ReactNode) => <div className="hub-mod-mywork">{child}</div>;
+  const isOrgEveAdmin = holds(useSession().session?.permissions, "orgeve.settings.write");
   const meetings = (child: ReactNode) => <div className="hub-mod-meetings">{child}</div>;
 
   switch (route.section) {
@@ -239,6 +241,7 @@ function Signed({ route, me, isMeetingsAdmin, onError, dashboard, onSignOut, ope
       return (
         <>
           {mywork(<MyWorkSettings onError={onError} dashboard={dashboard} principal={me.name} {...(onSignOut ? { onSignOut } : {})} />)}
+          {isOrgEveAdmin && <OrgEveSettings onError={onError} />}
           {isMeetingsAdmin && meetings(<><MeetingsSettings onError={onError} /><AgentRegistry onError={onError} /></>)}
         </>
       );

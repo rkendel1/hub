@@ -336,6 +336,8 @@ function Conversation(props: { channelId: string; me: Me; members: Member[]; now
   useEffect(() => { const t = setInterval(() => setTick((n) => n + 1), 1000); return () => clearInterval(t); }, []);
   const typing = useMemo(() => Object.values(typers).filter((x) => x.until > Date.now()).map((x) => ({ displayName: x.name })), [typers, tick]);
   const working = (requests.data ?? []).filter((r) => r.status === "pending" && !r.phase);
+  // Who is working, by the agent each request was made of (the room agent, or the organization's EVE).
+  const workingBy = Object.entries(working.reduce<Record<string, number>>((n, r) => { const h = props.members.find((m) => m.participantId === r.agentId)?.handle ?? "assistant"; n[h] = (n[h] ?? 0) + 1; return n; }, {}));
   const title = !c ? "…" : c.kind === "dm" || c.kind === "group" ? c.members.filter((m) => m.participantId !== me.id).map((m) => m.displayName).join(", ") || me.displayName : c.name;
   // After every hook: returning above them made React throw ("Rendered fewer hooks") as soon as the error arrived.
   if (ch.error) return <Empty title="Conversation unavailable" body={ch.error.code === "NOT_FOUND" ? "It doesn't exist, or you're no longer a member. If it is in another workspace, switch to that workspace first." : ch.error.message} />;
@@ -368,7 +370,7 @@ function Conversation(props: { channelId: string; me: Me; members: Member[]; now
       </div>
       <div className="conv-foot">
         <div className="typing" aria-live="polite">
-          {working.length > 0 && <span className="agent-working">🤖 @assistant is working on {working.length === 1 ? "a request" : `${working.length} requests`}…</span>}
+          {workingBy.map(([handle, n]) => <span key={handle} className="agent-working">🤖 @{handle} is working on {n === 1 ? "a request" : `${n} requests`}…</span>)}
           <PersonalOSRequests requests={(requests.data ?? []).filter((r) => r.status === "pending")} me={me} toasts={toasts} />
           {typing.length > 0 && <span>{typing.map((t) => t.displayName.split(" ")[0]).join(", ")} {typing.length === 1 ? "is" : "are"} typing<span className="dots">…</span></span>}
         </div>

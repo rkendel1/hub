@@ -11,6 +11,19 @@ import { agentParticipation, app, calls, entries, orgAgents } from "./app.js";
 import { append, endPeer, meetingFor, nameOf, type Call, type Meeting, type Peer } from "./_meeting.js";
 import { peers } from "./_presence.js";
 import { meetings } from "./app.js";
+import { orgEve } from "../../../feltkit/_orgeve.ts";
+
+/**
+ * The grant Meetings presents to the Eve application for this agent: its own (registered with it), else the one Org EVE
+ * issued to Hub's connection (feltkit/_orgeve.ts). When Hub's administrators closed Meetings to her, none, except to
+ * leave: ending her work in a meeting is always possible.
+ */
+async function grantFor(ctx: any, agent: OrgAgent | undefined, purpose: "work" | "leave"): Promise<string | undefined> {
+  if (!agent || agent.connector !== "eve") return agent?.connectorGrant;
+  const row = await orgEve(ctx);
+  if (purpose === "work" && row && !row.meetings) return undefined;
+  return agent.connectorGrant ?? row?.grantRef;
+}
 
 type OrgAgent = { id: string; principalId: string; name: string; purpose?: string; operatedBy?: string; status: "active" | "disabled"; connector?: "eve"; connectorGrant?: string; registeredById: string; registeredByName: string; registeredAt: number; changedById?: string; changedAt?: number };
 const agentFields = { principalId: s.string(), name: s.string(), purpose: s.optional(s.string()), operatedBy: s.optional(s.string()), status: s.enum(["active", "disabled"] as const), connector: s.optional(s.enum(["eve"] as const)), registeredByName: s.string(), registeredAt: s.number(), changedAt: s.optional(s.number()) };
@@ -90,10 +103,12 @@ export const invite = app.mutation({
     if (meeting.hostId !== me.id) fail("FORBIDDEN", "Only the host adds agents to this meeting.");
     const [agent] = (await ctx.db.find(orgAgents, { principalId }, { limit: 1 })) as OrgAgent[];
     if (!agent || agent.status !== "active") fail("FAILED_PRECONDITION", "That agent is not one of this organization's active agents.");
+    if (agent.connector === "eve" && (await orgEve(ctx))?.meetings === false) fail("FAILED_PRECONDITION", "An administrator has not made the organization's EVE available in Meetings.");
+    const grant = await grantFor(ctx, agent, "work");
     if (!meeting.invited.includes(principalId)) await ctx.db.patch(meetings, meeting.id, { invited: [...meeting.invited, principalId] });
     await ctx.db.insert(agentParticipation, { meetingId: meeting.id, principalId, addedById: me.id, addedByName: nameOf(me), addedAt: Date.now(), status: "invited" });
     await append(ctx, meeting, { kind: "system", text: `${nameOf(me)} added ${agent.name} (an agent of this organization)` });
-    return { meetingId: meeting.id, title: meeting.title, ...(agent.connector ? { connector: agent.connector } : {}), ...(agent.connectorGrant ? { connectorGrant: agent.connectorGrant } : {}), name: agent.name };
+    return { meetingId: meeting.id, title: meeting.title, ...(agent.connector ? { connector: agent.connector } : {}), ...(grant ? { connectorGrant: grant } : {}), name: agent.name };
   },
 });
 
@@ -125,7 +140,7 @@ export const add = app.action({
     const invited: any = await ctx.runMutation({ name: "meetings_orgagents:invite" } as never, { code, principalId } as never);
     if (invited.connector !== "eve") return { principalId, status: "invited" as const, detail: `${invited.name} is invited; this organization starts it elsewhere.` };
     try {
-      if (!invited.connectorGrant) throw Object.assign(new Error("The organization has not recorded the grant its Eve application issued to Meetings (connectorGrant)."), { code: "CONFIGURATION" });
+      if (!invited.connectorGrant) throw Object.assign(new Error("No grant from the Eve application is recorded: an administrator connects the organization's EVE in Hub's settings (or records this agent's connectorGrant)."), { code: "CONFIGURATION" });
       const out: any = await ctx.integrations.invoke("eve.join", appport("eve.meetings.join", invited.connectorGrant, { code, title: invited.title, requestedBy: { id: me.id, name: (me as any).displayName ?? me.id } }, `meeting:${code}:${principalId}`));
       if (!out.ok) throw Object.assign(new Error(out.error?.message ?? "The Eve application refused."), { code: out.error?.code ?? "REFUSED" });
       await ctx.runMutation({ name: "meetings_orgagents:settle" } as never, { meetingId: invited.meetingId, principalId, status: "started", sessionId: out.output.sessionId } as never);
@@ -178,7 +193,8 @@ export const uninvite = app.mutation({
     }
     const [agent] = (await ctx.db.find(orgAgents, { principalId }, { limit: 1 })) as OrgAgent[];
     await append(ctx, meeting, { kind: "system", text: `${nameOf(me)} removed ${agent?.name ?? principalId} from this meeting` });
-    return { meetingId: meeting.id, ...(agent?.connector ? { connector: agent.connector } : {}), ...(agent?.connectorGrant ? { connectorGrant: agent.connectorGrant } : {}) };
+    const grant = await grantFor(ctx, agent, "leave");
+    return { meetingId: meeting.id, ...(agent?.connector ? { connector: agent.connector } : {}), ...(grant ? { connectorGrant: grant } : {}) };
   },
 });
 
@@ -224,8 +240,9 @@ export const pending = app.query({
     const page = await ctx.db.query(entries, { where: [{ field: "meetingId", eq: meetingId }, { field: "seq", gt: p.notifiedSeq ?? 0 }], orderBy: [{ field: "seq", direction: "asc" }], limit: 50 });
     const fresh = (page.records as any[]).filter((e) => (e.kind === "chat" || e.kind === "observation") && e.authorId !== principalId && e.createdAt >= p.addedAt);
     const last = (page.records as any[]).at(-1)?.seq;
-    if (!fresh.length) return last ? { code: meeting.code, participationId: p.id, entries: [], ...(agent.connectorGrant ? { connectorGrant: agent.connectorGrant } : {}), lastSeq: last } as any : null;
-    return { code: meeting.code, participationId: p.id, ...(agent.connectorGrant ? { connectorGrant: agent.connectorGrant } : {}), entries: fresh.map((e) => ({ seq: e.seq, kind: e.kind, from: e.authorName, fromKind: e.authorKind, text: e.text })) };
+    const grant = await grantFor(ctx, agent, "work");
+    if (!fresh.length) return last ? { code: meeting.code, participationId: p.id, entries: [], ...(grant ? { connectorGrant: grant } : {}), lastSeq: last } as any : null;
+    return { code: meeting.code, participationId: p.id, ...(grant ? { connectorGrant: grant } : {}), entries: fresh.map((e) => ({ seq: e.seq, kind: e.kind, from: e.authorName, fromKind: e.authorKind, text: e.text })) };
   },
 });
 

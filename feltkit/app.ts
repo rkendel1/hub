@@ -91,6 +91,8 @@ const MEMBER = [
   "files.read", "files.write", "notifications.read", "notifications.update", "integrations.use", "feltkit.agent.write",
   // Posting a message emits Multiplayer's message.posted webhook, authorized as the person who posted it.
   "webhooks.emit", "webhooks.deliver",
+  // The organization's EVE where Hub's administrators made her available (feltkit/orgeve.ts).
+  "orgeve.use",
 ];
 const unique = (...lists: readonly string[][]) => [...new Set(lists.flat())];
 
@@ -110,7 +112,7 @@ export const app = feltkit({
     // grants, a meeting's registration of the organization's agents.
     agent: [...new Set([...CANVAS_AGENT, ...MEETINGS_AGENT, "files.read", "files.write", "notifications.read", "notifications.update"])],
     // Operators of the deployment: configuration, credentials, schedules, the organization's agents. Grants no content.
-    admin: unique(MEETINGS_ADMIN, ["webhooks.*", "feltkit.operations.*", "feltkit.authority.agents"]),
+    admin: unique(MEETINGS_ADMIN, ["webhooks.*", "feltkit.operations.*", "feltkit.authority.agents", "orgeve.settings.read", "orgeve.settings.write"]),
     // Meetings' own agents, each holding only what its work needs, as its own principal (modules/meetings/server/agents.ts).
     scribe: ["meetings.scribe.run", "notifications.send"],
     assistant: ["meetings.assistant.run"],
@@ -168,6 +170,7 @@ export const app = feltkit({
         "reminder.fire": "mywork_reminders:fire", "checkin.fire": "mywork_checkins:fire", "review.fire": "mywork_weekly:fire",
         "research.step": "mywork_research:step", "invocation.process": "mywork_invocations:process", "x.poll": "mywork_xsurface:poll",
         "x.reply": "mywork_xsurface:deliver", "anywhere.follow": "mywork_anywhere:follow", "outbox.deliver": "mywork_outbox:deliver", "eve.follow": "mywork_eve:follow",
+        "orgeve.request": "orgeve:request", "orgeve.follow": "orgeve:follow",
       },
     },
     // Signed outbound events to endpoints an operator registers (My Work).
