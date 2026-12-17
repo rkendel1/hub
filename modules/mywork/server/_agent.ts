@@ -28,6 +28,9 @@ const TIMEOUT_MS = 15_000;
 const PERSON = /^[A-Za-z0-9][A-Za-z0-9._@-]{0,99}$/u;
 const WORK_ID = /^work_[a-f0-9]{8,64}$/u;
 
+/** Whether this deployment hands work to the connected agent (PERSONALOS_AGENT_URL is set). */
+export const agentConnected = (): boolean => Boolean(process.env.PERSONALOS_AGENT_URL);
+
 const issuer = () => process.env.PERSONALOS_AGENT_IDENTITY_ISSUER || "personalos";
 
 let cached: { pem: string; key: KeyObject } | undefined;

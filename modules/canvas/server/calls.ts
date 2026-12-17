@@ -8,7 +8,7 @@
  *
  * FeltKit's runtime only: not part of the artifact.
  */
-import { fail, s } from "@feltdb/feltkit";
+import { fail, s, setting } from "@feltdb/feltkit";
 import { effectiveLevel } from "../shared/model.js";
 import { app, grants, workspaces } from "./app.js";
 import { requireWorkspace } from "./_access.js";
@@ -43,7 +43,7 @@ export const signals = app.channel("workspace.signal", {
 
 function iceServers(): Record<string, unknown>[] {
   try {
-    const parsed = JSON.parse(process.env.COLLAB_SPACE_ICE_SERVERS || "[]");
+    const parsed = JSON.parse(setting("COLLAB_SPACE_ICE_SERVERS") || "[]");
     return Array.isArray(parsed) ? parsed : [];
   } catch {
     return [];

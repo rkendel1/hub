@@ -33,10 +33,11 @@ import { releaseBudget } from "./researchstate.js";
 import { declaredCapabilities, describeDiscovery, PROSPECT_NEEDS, discover, type Discovery } from "./_capabilities.js";
 import { companyName, domainOf, outcomeOf, planQueries, productKnowledge, prospectsFrom, type StoredSource } from "./_research.js";
 import { providerOf } from "./_search.js";
-import { pageReader, type PageRead } from "./_pages.js";
+import { pageReader, type PageRead } from "#pages";
 import * as M from "./_researchmodel.js";
 import { appendMessage } from "./assistant.js";
 import * as ops from "./_ops.js";
+import { byCodeUnit } from "./_text.js";
 
 const MAX_ATTEMPTS = 3;
 const PAGES_PER_ORGANIZATION = 2;
@@ -51,7 +52,7 @@ export const RunView = s.object({
 });
 
 /** The page reader (feltkit/_pages.ts), and its test seam, re-exported where tests already import it. */
-export { PAGE_READER } from "./_pages.js";
+export { PAGE_READER } from "#pages";
 
 /**
  * Start research for an outcome stated in words. Discovery runs here (an action reads the platform's
@@ -442,7 +443,7 @@ function seedCandidate(run: Run, shared?: Source) {
 function resultRefs(sources: Source[]): M.ResultRef[] {
   const seen = new Set<string>();
   // In the order found: by search, then by the provider's ranking (stored order is not kept).
-  const ordered = [...sources].sort((a, b) => (a.retrievedAt ?? 0) - (b.retrievedAt ?? 0) || (a.position ?? 0) - (b.position ?? 0) || a.url.localeCompare(b.url));
+  const ordered = [...sources].sort((a, b) => (a.retrievedAt ?? 0) - (b.retrievedAt ?? 0) || (a.position ?? 0) - (b.position ?? 0) || byCodeUnit(a.url, b.url));
   return ordered.filter((x) => x.kind === "search" || x.kind === undefined).filter((x) => !seen.has(x.url) && seen.add(x.url)).map((x, i) => ({ ref: `R${i + 1}`, sourceId: x.id, url: x.url, title: x.title, text: x.text, query: x.query }));
 }
 
@@ -579,7 +580,7 @@ function finishStep(view: StepView): Outcome {
   // One scale for every result, however it was assessed: fit, then confidence, then verified quotes.
   const LEVEL: Record<string, number> = { high: 3, medium: 2, low: 1 };
   const quotes = (p: any) => p.facts.filter((f: any) => f.kind === "quote").length;
-  const ranked = [...view.prospects].sort((a, b) => (LEVEL[b.assessment.fit] ?? 0) - (LEVEL[a.assessment.fit] ?? 0) || (LEVEL[b.assessment.confidence] ?? 0) - (LEVEL[a.assessment.confidence] ?? 0) || quotes(b) - quotes(a) || b.assessment.score - a.assessment.score || a.domain.localeCompare(b.domain));
+  const ranked = [...view.prospects].sort((a, b) => (LEVEL[b.assessment.fit] ?? 0) - (LEVEL[a.assessment.fit] ?? 0) || (LEVEL[b.assessment.confidence] ?? 0) - (LEVEL[a.assessment.confidence] ?? 0) || quotes(b) - quotes(a) || b.assessment.score - a.assessment.score || byCodeUnit(a.domain, b.domain));
   const ranks = ranked.map((p, i) => ({ id: p.id, rank: i + 1 }));
   const searches = run.queries.length;
   const failed = run.queries.filter((q: any) => q.state === "failed");

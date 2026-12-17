@@ -112,11 +112,11 @@ test("local authority: a grant with an end stops by itself", { skip: SKIP }, asy
   const t = await createTestApp();
   try {
     await link(t, "ada");
-    await t.as("ada").action(api.mywork_delegation.set, { capabilities: ["personalos.tasks.create"], expiresAt: Date.now() + 3_000 });
+    await t.as("ada").action(api.mywork_delegation.set, { capabilities: ["personalos.tasks.create"], expiresAt: Date.now() + 8_000 });
     const [c] = (await t.as("ada").action(api.mywork_delegation.list, {})).capabilities.filter((x) => x.granted);
     assert.ok(c!.expiresAt && c!.expiresAt > Date.now());
     assert.equal((await deliver(t, "@personalos add buy flowers to my list", "ada")).state, "completed");
-    await new Promise((r) => setTimeout(r, 3_500));
+    await new Promise((r) => setTimeout(r, 8_500));
     assert.equal((await deliver(t, "@personalos add buy bread to my list", "ada")).state, "refused");
   } finally {
     await t.close();

@@ -58,7 +58,7 @@ export interface Discovery {
 
 /** What finding prospects needs. Storage is Anywhere Aide's own (research runs, sources, prospects). */
 export const PROSPECT_NEEDS: Need[] = [
-  { need: "web search", purpose: "find companies in the product's space, with the pages that say so", required: true, capabilities: ["websearch.search", "openaisearch.search"] },
+  { need: "web search", purpose: "find companies in the product's space, with the pages that say so", required: true, capabilities: ["websearch.search", "openaisearch.search", "appportsearch.search"] },
   { need: "page retrieval", purpose: "read a company's own pages to verify what search results say", required: false, capabilities: [], builtin: "Anywhere Aide page reader (public pages only; honours robots.txt)" },
   { need: "contact research", purpose: "identify who decides; not needed to find prospects, and outreach always waits for your approval", required: false, capabilities: [] },
 ];

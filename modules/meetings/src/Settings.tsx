@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
+import { onArtifact } from "../../../src/target";
 import { useMutation, useQueryState } from "@feltdb/feltkit/react";
 import { api } from "../../../feltkit/_generated/api.js";
 import { describe, navigate } from "./util";
@@ -77,7 +78,9 @@ export function Settings({ onError }: { onError: (e: unknown) => void }) {
         </section>
         <section className="card stack">
           <h2>Housekeeping</h2>
-          <p className="muted small-text">One scheduled job ends calls nobody is writing to, sends due reminders and applies the retention above. Schedule job type <code>maintenance.sweep</code> every minute in Studio → Services → Schedules, or run it now.</p>
+          {onArtifact
+            ? <p className="muted small-text">The sweep ends calls nobody is writing to, sends due reminders and applies the retention above. Recurring schedules aren’t available here, so it runs when you run it.</p>
+            : <p className="muted small-text">One scheduled job ends calls nobody is writing to, sends due reminders and applies the retention above. Schedule job type <code>maintenance.sweep</code> every minute in Studio → Services → Schedules, or run it now.</p>}
           <button className="secondary" onClick={() => void sweep({}).then((r) => setNote(`Ended ${r.settled} calls, sent ${r.reminded} reminders, deleted ${r.purged} meetings.`)).catch(onError)}>Run the sweep now</button>
         </section>
       </div>

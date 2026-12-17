@@ -19,7 +19,7 @@ import { s } from "@feltdb/feltkit";
 import type { ActionCtx } from "@feltdb/feltkit";
 import { api } from "../../../feltkit/_generated/api.js";
 import { app, pageReads, researchSources } from "./app.js";
-import { pageReader, type PageRead } from "./_pages.js";
+import { pageReader, type PageRead } from "#pages";
 import { SEARCH_PROVIDERS, type SearchResult } from "./_search.js";
 import * as ops from "./_ops.js";
 
@@ -44,7 +44,7 @@ export async function searchWeb(ctx: ActionCtx, query: string, limit = 6): Promi
   }
   return {
     ok: false,
-    reason: `No web search provider is configured on this server (tried ${skipped.join(", ")}). An operator enables one: WEBSEARCH_URL with the credential websearch (Brave Search API), or OPENAISEARCH_URL with the credential openaisearch.`,
+    reason: `No web search provider is configured on this server (tried ${skipped.join(", ")}). An operator enables one: WEBSEARCH_URL with the credential websearch (Brave Search API), OPENAISEARCH_URL with the credential openaisearch, or APPPORT_SEARCH_URL with the credential appportsearch (AppPort Search).`,
   };
 }
 

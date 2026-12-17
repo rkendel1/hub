@@ -82,6 +82,15 @@ reloaded, shared and reached with Back. Inside Hub the module draws no sidebar o
 (`scripts/adapt-multiplayer.mjs`, step 7). The "Workspaces" entry is shown only while there is no workspace yet: it
 is where one is created or chosen. The workspace's shared canvas is a Canvas canvas, named "Workspace canvas".
 
+### 8. Search
+
+Search inside Hub (messages, tasks, memory, files) is each module's own query over its own collections, under the
+caller's session: it never leaves the deployment. Web search for research is a capability with interchangeable
+providers (`websearch`, `openaisearch`, `appportsearch`), each an integration whose credential the server holds.
+AppPort Search answers from its own ledger first (indexed resources with evidence and verification labels), then
+the web when its operator enabled a web provider; research cites only results with a page address and keeps the
+labels beside the text. Hub does not send its own records to a search service.
+
 ## Addresses
 
 `/` Today · `/ask[/<conversation>]` · `/tasks` · `/workspaces[#/c/<conversation> | #/members | #/activity | #/inbox |

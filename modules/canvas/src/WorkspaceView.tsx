@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { SignInLink } from "../../../src/authboundry";
+import { signInWithAuthBoundry } from "../../../src/target";
 import { useMutation, useQueryState } from "@feltdb/feltkit/react";
 import { Button, Checkbox, ConfirmAction, Dialog, EmptyState, Form, Loading, PageHeader, Select, StatusIndicator, Tabs, TextField } from "@stack-ui/react";
 import { api } from "../../../feltkit/_generated/api.js";
@@ -339,7 +341,7 @@ function AccessScreen({ code, message, refName, signedIn, onError }: { code?: st
           </Form>
         )
       ) : (
-        <p>Sign in (top right), then request access. Knowing the address alone gives no access.</p>
+        signInWithAuthBoundry ? <><p>Sign in, then request access. Knowing the address alone gives no access.</p><p><SignInLink /></p></> : <p>Sign in (top right), then request access. Knowing the address alone gives no access.</p>
       )}
     </div>
   );

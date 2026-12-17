@@ -2,7 +2,7 @@
  * Gmail and Google Calendar as Anywhere Aide reads and writes them: the request it builds and how it
  * reads the answer. Pure: no I/O, so every rule here is tested without Google (tests/connections.test.ts).
  */
-import { offsetFor } from "./_clock.js";
+import { localParts, offsetFor } from "./_clock.js";
 
 /** One address, as a person writes it. No display names, no lists: what is sent is exactly what was approved. */
 const ADDRESS = /^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+$/;
@@ -137,10 +137,10 @@ export function after(day: string, time: string, minutes: number): [string, stri
 /** "Tue 09:30–10:00 Standup (Room 4)" in the person's time zone. */
 export function describeEvent(e: EventSummary, timeZone: string): string {
   if (e.allDay) return `${e.start} all day: ${e.title}${e.location ? ` (${e.location})` : ""}`;
-  const f = new Intl.DateTimeFormat("en-US", { timeZone, weekday: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
-  const g = new Intl.DateTimeFormat("en-US", { timeZone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+  const pad = (n: number) => String(n).padStart(2, "0");
+  const hm = (at: number) => { const p = localParts(at, timeZone); return `${pad(p.h)}:${pad(p.min)}`; };
   const start = Date.parse(e.start);
   const end = Date.parse(e.end);
-  const span = Number.isFinite(start) ? `${f.format(start)}${Number.isFinite(end) ? `–${g.format(end)}` : ""}` : e.start;
+  const span = Number.isFinite(start) ? `${localParts(start, timeZone).weekday.slice(0, 3)} ${hm(start)}${Number.isFinite(end) ? `–${hm(end)}` : ""}` : e.start;
   return `${span} ${e.title}${e.location ? ` (${e.location})` : ""}`;
 }

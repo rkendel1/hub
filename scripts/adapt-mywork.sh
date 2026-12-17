@@ -50,3 +50,6 @@ sed -i 's/handle("app").collection("actions")/handle("app").collection("mywork_a
 # alone (a regular expression and a comparison): name them as Hub stores them.
 sed -i 's#/^(links|interactions):/#/^mywork_(links|interactions):/#; s/w.collection === "interactions"/w.collection === "mywork_interactions"/g' modules/mywork/tests/identity-linking.test.ts
 grep -q '/^mywork_(links|interactions):/' modules/mywork/tests/identity-linking.test.ts
+# Hub's addition, not the product's: AppPort Search as a third web search provider (integration appportsearch,
+# its answer's reader, the web search need's alternatives, the not-configured message, the research test's list).
+git apply scripts/mywork-appport-search.patch

@@ -8,6 +8,7 @@
  *   assessment  what these rules conclude from those facts (fit, rationale, confidence), labelled
  *               with how it was reached; never presented as something a source said
  */
+import { byCodeUnit } from "./_text.js";
 
 export interface ProspectOutcome {
   kind: "prospects";
@@ -62,7 +63,7 @@ export function productKnowledge(product: string, memories: Array<{ id: string; 
       counts.set(word, (counts.get(word) ?? 0) + 1);
     }
   }
-  const keywords = [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([w]) => w).slice(0, 12);
+  const keywords = [...counts.entries()].sort((a, b) => b[1] - a[1] || byCodeUnit(a[0], b[0])).map(([w]) => w).slice(0, 12);
   return { statements, keywords };
 }
 
@@ -198,5 +199,5 @@ export function prospectsFrom(product: string, knowledge: ProductKnowledge, sour
       nextAction: `Review the evidence. If it fits, I can draft an introduction to ${list[0] ? companyName(list[0].title, domain) : domain}, but nothing is sent without your approval.`,
     });
   }
-  return drafts.sort((a, b) => b.assessment.score - a.assessment.score || b.facts.length - a.facts.length || a.domain.localeCompare(b.domain));
+  return drafts.sort((a, b) => b.assessment.score - a.assessment.score || b.facts.length - a.facts.length || byCodeUnit(a.domain, b.domain));
 }

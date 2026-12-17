@@ -105,6 +105,37 @@ export const websearch = app.integration("websearch", {
 });
 
 /**
+ * AppPort Search (@appport/search), a self-hosted search service the operator runs: `POST /v1/search` with
+ * `sources: ["index", "web"]` returns what its own ledger holds (with evidence and verification labels) first,
+ * then its web results when its operator enabled a web provider. A key with `search.read` (and `search.web` for
+ * web results) is the credential `appportsearch` (FELTKIT_CREDENTIAL_APPPORTSEARCH), sent as a bearer token;
+ * APPPORT_SEARCH_URL is the service's base URL. Hub's code never sees the key; the web provider's own key stays
+ * with the Search service. It is a third provider of the same need (_search.ts reads its answer).
+ */
+export const appportsearch = app.integration("appportsearch", {
+  description: "AppPort Search: its indexed resources with evidence, then web results when its operator enabled them.",
+  baseUrl: { env: "APPPORT_SEARCH_URL" },
+  credential: "credential-ref:appportsearch",
+  timeoutMs: 20000,
+  operations: {
+    search: {
+      method: "POST",
+      path: "/v1/search",
+      readOnly: true,
+      input: {
+        q: s.string({ minLength: 1, maxLength: 400 }),
+        sources: s.array(s.enum(["index", "web"] as const), { minItems: 1, maxItems: 2 }),
+        limit: s.integer({ minimum: 1, maximum: 50 }),
+      },
+      output: s.record(s.unknown()),
+      effect: "observation",
+      access: "mywork.research.search",
+      description: "Search the index and the web through AppPort Search; reading only.",
+    },
+  },
+});
+
+/**
  * Web search from OpenAI (the Responses API with its `web_search` tool), the other provider of the same
  * need (feltkit/_search.ts reads its answer as results). OPENAISEARCH_URL: https://api.openai.com, or any
  * service answering the same request (Vercel AI Gateway: https://ai-gateway.vercel.sh, with
@@ -268,6 +299,33 @@ export const calendar = app.integration("calendar", {
       },
       output: Google, effect: "consequential", access: "mywork.calendar.write", authority: "calendar.write",
       description: "Add one event to the person's primary calendar.",
+    },
+  },
+});
+
+/**
+ * The organization's EVE (feltkit/eve.ts), through EVE's public API: start a session with what the person asked her, and
+ * read how that run went. EVE_APP_URL is her address; the credential `eveapi` is an API key her administrator issued to
+ * Hub. Not exposed as a capability: only a message the person addressed to her reaches it.
+ */
+export const eveApi = app.integration("eveapi", {
+  description: "The organization's EVE: ask her for work, and read her answer.",
+  baseUrl: { env: "EVE_APP_URL", development: "http://127.0.0.1:3300" },
+  credential: "credential-ref:eveapi",
+  timeoutMs: 15000,
+  expose: false,
+  operations: {
+    ask: {
+      method: "POST", path: "/v1/sessions",
+      input: { message: s.string({ minLength: 1, maxLength: 8000 }), source: s.string({ maxLength: 120 }), idempotencyKey: s.string({ minLength: 1, maxLength: 120 }) },
+      output: s.record(s.unknown()), effect: "consequential", access: "mywork.agentwork.write",
+      description: "Start a session of the organization's EVE with a message.",
+    },
+    run: {
+      method: "GET", path: "/v1/runs/{id}",
+      input: { id: s.string({ pattern: "^[A-Za-z0-9_-]{1,160}$" }) },
+      output: s.record(s.unknown()), effect: "observation", access: "mywork.agentwork.write",
+      description: "How one request to EVE went, and her reply.",
     },
   },
 });

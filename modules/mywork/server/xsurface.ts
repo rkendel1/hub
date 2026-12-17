@@ -35,7 +35,7 @@
  *                  (personalos.x.publish), with the exact text they wrote. Nothing is published
  *                  because a post asked for it.
  */
-import { fail, s, type ActionCtx, type MutationCtx } from "@feltdb/feltkit";
+import { fail, s, type ActionCtx, type MutationCtx, setting } from "@feltdb/feltkit";
 import { api } from "../../../feltkit/_generated/api.js";
 import { actions, app, conversations, identityLinks, invocations, xPosts, xState } from "./app.js";
 import { acknowledgement, commandOf, instructionOf, MENTION_FIELDS, newer, postUrl, publication, readMentions, X_ADAPTER, X_INSTANCE, type Mention } from "./_x.js";
@@ -59,7 +59,7 @@ const MAX_PAGES = 3;
 /** How long a reply X rate-limited (429) waits before it is tried again (X's limits are per 15 minutes). */
 /** How often the bot's account is read again from X, to pick up a renamed handle. */
 const BOT_RECHECK_MS = 60 * 60_000;
-const retryAfterMs = () => Number(process.env.X_REPLY_RETRY_MS ?? 15 * 60_000);
+const retryAfterMs = () => Number(setting("X_REPLY_RETRY_MS") ?? 15 * 60_000);
 const due = (r: { status: string; limitedAt?: number }) => r.status === "pending" && (!r.limitedAt || Date.now() >= r.limitedAt + retryAfterMs());
 /** Attempts to post one reply that never reached X before it is reported failed. */
 const MAX_REPLY_ATTEMPTS = 5;

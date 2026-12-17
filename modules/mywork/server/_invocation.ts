@@ -16,8 +16,8 @@
  *
  * Pure: validation, limits and the digest that makes a resubmission idempotent.
  */
-import { createHash } from "node:crypto";
-import { s } from "@feltdb/feltkit";
+import { s, sha256Hex } from "@feltdb/feltkit";
+import { grouped } from "./_text.js";
 
 export const INVOCATION_CONTRACT = "personalos.invocation/1" as const;
 
@@ -140,7 +140,7 @@ export function normalizeInvocation(e: {
       case "selection": {
         const text = clean(item.text ?? "");
         if (!text) throw new InvocationRefusal("INVALID_CONTEXT", "The shared text is empty.");
-        if (text.length > INVOCATION_LIMITS.textChars) throw new InvocationRefusal("TOO_LARGE", `Shared text is limited to ${INVOCATION_LIMITS.textChars.toLocaleString("en-US")} characters (this is ${text.length.toLocaleString("en-US")}).`);
+        if (text.length > INVOCATION_LIMITS.textChars) throw new InvocationRefusal("TOO_LARGE", `Shared text is limited to ${grouped(INVOCATION_LIMITS.textChars)} characters (this is ${grouped(text.length)}).`);
         return { kind: item.kind, text, ...(item.url ? { url: webUrl(item.url) } : {}), ...(title ? { title } : {}) };
       }
       case "page": {
@@ -148,7 +148,7 @@ export function normalizeInvocation(e: {
         if (!item.url) throw new InvocationRefusal("INVALID_CONTEXT", "A page's text needs the page's address.");
         const text = clean(item.text ?? "");
         if (!text) throw new InvocationRefusal("INVALID_CONTEXT", "The page has no readable text.");
-        if (text.length > INVOCATION_LIMITS.documentChars) throw new InvocationRefusal("TOO_LARGE", `A page's text is limited to ${INVOCATION_LIMITS.documentChars.toLocaleString("en-US")} characters.`);
+        if (text.length > INVOCATION_LIMITS.documentChars) throw new InvocationRefusal("TOO_LARGE", `A page's text is limited to ${grouped(INVOCATION_LIMITS.documentChars)} characters.`);
         return { kind: "page", url: webUrl(item.url), text, ...(title ? { title } : {}) };
       }
       case "document": {
@@ -159,7 +159,7 @@ export function normalizeInvocation(e: {
         if ((item.size ?? 0) > INVOCATION_LIMITS.documentBytes) throw new InvocationRefusal("TOO_LARGE", `Documents are limited to ${INVOCATION_LIMITS.documentBytes / 1024} KB (this one is ${Math.ceil((item.size ?? 0) / 1024)} KB).`);
         const text = clean(item.text ?? "");
         if (!text) throw new InvocationRefusal("INVALID_CONTEXT", `"${(item.name ?? "The document").slice(0, 80)}" has no readable text.`);
-        if (text.length > INVOCATION_LIMITS.documentChars) throw new InvocationRefusal("TOO_LARGE", `Documents are limited to ${INVOCATION_LIMITS.documentChars.toLocaleString("en-US")} characters of text.`);
+        if (text.length > INVOCATION_LIMITS.documentChars) throw new InvocationRefusal("TOO_LARGE", `Documents are limited to ${grouped(INVOCATION_LIMITS.documentChars)} characters of text.`);
         return { kind: "document", text, mediaType: type, ...(item.name ? { name: clean(item.name).slice(0, 200) } : {}), ...(item.size != null ? { size: item.size } : {}), ...(title ? { title } : {}) };
       }
     }
@@ -176,7 +176,7 @@ export function normalizeInvocation(e: {
     returnTo = { kind: "page", url };
   }
   // What makes two submissions the same invocation: everything the person sent, as normalized.
-  const digest = createHash("sha256").update(JSON.stringify({ surface, instruction, context, submittedAt: e.submittedAt, conversationId: conversationId ?? null, ...(returnTo.kind === "page" ? { returnTo } : {}) })).digest("hex");
+  const digest = sha256Hex(JSON.stringify({ surface, instruction, context, submittedAt: e.submittedAt, conversationId: conversationId ?? null, ...(returnTo.kind === "page" ? { returnTo } : {}) }));
   return { invocationId: e.invocationId, surface, instruction, context, submittedAt: e.submittedAt, ...(e.timeZone ? { timeZone: e.timeZone } : {}), ...(conversationId ? { conversationId } : {}), ...(sourceUrl ? { sourceUrl } : {}), returnTo, digest };
 }
 
@@ -185,10 +185,10 @@ export function describeContext(context: ContextEntry[]): string {
   return context.map((c) => {
     switch (c.kind) {
       case "url": return c.title ? `${c.title} (${c.url})` : c.url!;
-      case "selection": return `selected text${c.url ? ` from ${c.url}` : ""} (${c.text!.length.toLocaleString("en-US")} characters)`;
-      case "text": return `text (${c.text!.length.toLocaleString("en-US")} characters)`;
-      case "document": return `${c.name ?? "a document"} (${c.mediaType}, ${c.text!.length.toLocaleString("en-US")} characters)`;
-      case "page": return `the text of ${c.url} (${c.text!.length.toLocaleString("en-US")} characters)`;
+      case "selection": return `selected text${c.url ? ` from ${c.url}` : ""} (${grouped(c.text!.length)} characters)`;
+      case "text": return `text (${grouped(c.text!.length)} characters)`;
+      case "document": return `${c.name ?? "a document"} (${c.mediaType}, ${grouped(c.text!.length)} characters)`;
+      case "page": return `the text of ${c.url} (${grouped(c.text!.length)} characters)`;
     }
   }).join("; ");
 }

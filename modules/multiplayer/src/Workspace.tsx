@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
+import { onArtifact } from "../../../src/target";
 import { AccountSettings, AuthNotices, InvitationsPanel, TenantSettings, TenantSwitcher, VerifyEmailBanner, useAuth, useEvent, useFeltKit, useMutation, useQueryState, useTenant } from "@feltdb/feltkit/react";
 import { api } from "../../../feltkit/_generated/api.js";
 import { ago, Avatar, bytes, clock, day, Modal, useNow, type useToasts } from "./ui";
@@ -45,6 +46,7 @@ export function WorkspaceView(props: { workspaceId: string; me: Me; live: boolea
     if (!embedded) return;
     if (where.kind === "members" || where.kind === "activity" || where.kind === "inbox") { setView("chat"); setPanel({ kind: where.kind }); setPane("panel"); }
     else if (where.kind === "search") { setView("chat"); setPanel({ kind: "search", q: where.q }); setPane("panel"); }
+    else if (onArtifact && (where.kind === "account" || where.kind === "invite")) backToConversation();
     else if (where.kind === "settings" || where.kind === "account") { setView(where.kind); setPane("chat"); }
     else if (where.kind === "new-channel") setModal("channel");
     else if (where.kind === "new-message") setModal("dm");
@@ -147,7 +149,7 @@ export function WorkspaceView(props: { workspaceId: string; me: Me; live: boolea
           {ws.data && <span className="role-tag">{ws.data.myRole}</span>}
         </div>
         <div className="side-actions">
-          {canManage && <button className="side-btn" onClick={() => setModal("invite")}>＋ Invite people</button>}
+          {canManage && !onArtifact && <button className="side-btn" onClick={() => setModal("invite")}>＋ Invite people</button>}
           <button className="side-btn" onClick={() => { setView("chat"); openPanel({ kind: "members" }); }}>👥 Members · {members.length}</button>
           {ws.data?.myRole !== "guest" && <button className="side-btn" onClick={() => { setView("chat"); openPanel({ kind: "activity" }); }}>🕘 Activity</button>}
           <button className="side-btn" aria-current={view === "settings" ? "page" : undefined} onClick={() => { setView("settings"); setPane("chat"); }}>⚙ Workspace settings</button>

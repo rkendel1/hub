@@ -1,6 +1,9 @@
 /**
  * The caller's local calendar, from the IANA time zone FeltKit reports for the request
- * (`ctx.auth.context.timeZone`). Server-side Intl, so no client has to send its date.
+ * (`ctx.auth.context.timeZone`), computed on the server so no client has to send its date.
+ * Temporal, not Intl: the zone arithmetic is the same in Node and in an AppBoundry artifact,
+ * whose engine has IANA time zones but no locale data. Names are spelled out here, not
+ * formatted, so they do not depend on a locale either.
  */
 export interface Clock {
   timeZone: string;
@@ -11,10 +14,25 @@ export interface Clock {
   tzOffset: number;
 }
 
-function parts(at: number, timeZone: string) {
-  const f = new Intl.DateTimeFormat("en-US", { timeZone, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23", weekday: "long" });
-  const p = Object.fromEntries(f.formatToParts(new Date(at)).map((x) => [x.type, x.value]));
-  return { y: Number(p.year), m: Number(p.month), d: Number(p.day), h: Number(p.hour), min: Number(p.minute), weekday: String(p.weekday) };
+/** ISO weekday order (Temporal's dayOfWeek: 1 is Monday). */
+export const WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"] as const;
+
+/** The local date and time at instant `at` (milliseconds) in `timeZone`; throws a RangeError for an unknown zone. */
+export function localParts(at: number, timeZone: string) {
+  const z = Temporal.Instant.fromEpochMilliseconds(Math.trunc(at)).toZonedDateTimeISO(timeZone);
+  return { y: z.year, m: z.month, d: z.day, h: z.hour, min: z.minute, weekday: WEEKDAYS[z.dayOfWeek - 1]! };
+}
+const parts = localParts;
+
+/** `zone` when it names a time zone (IANA name, alias or offset, any case), else null. */
+export function validTimeZone(zone: string | null | undefined): string | null {
+  if (!zone) return null;
+  try {
+    localParts(0, zone);
+    return zone;
+  } catch {
+    return null;
+  }
 }
 
 /** Minutes UTC − local for `timeZone` at instant `at` (DST-aware). */

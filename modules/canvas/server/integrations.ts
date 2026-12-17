@@ -12,15 +12,15 @@
  *
  * FeltKit's runtime only: not part of the artifact.
  */
-import { fail, s } from "@feltdb/feltkit";
+import { fail, s, setting } from "@feltdb/feltkit";
 import { isRid, paths, summarize, type ObjectType } from "../shared/model.js";
 import { app, objects } from "./app.js";
 import { requireWorkspace } from "./_access.js";
 
-const list = (name: string) => (process.env[name] ?? "").split(",").map((x) => x.trim()).filter(Boolean);
-const jiraBase = () => (process.env.JIRA_BASE_URL ?? "").trim().replace(/\/+$/, "");
-const slackChannels = () => list("COLLAB_SPACE_SLACK_CHANNELS");
-const jiraProjects = () => (jiraBase() ? list("COLLAB_SPACE_JIRA_PROJECTS").map((k) => k.toUpperCase()) : []);
+const list = (value: string | undefined) => (value ?? "").split(",").map((x) => x.trim()).filter(Boolean);
+const jiraBase = () => (setting("JIRA_BASE_URL") ?? "").trim().replace(/\/+$/, "");
+const slackChannels = () => list(setting("COLLAB_SPACE_SLACK_CHANNELS"));
+const jiraProjects = () => (jiraBase() ? list(setting("COLLAB_SPACE_JIRA_PROJECTS")).map((k) => k.toUpperCase()) : []);
 
 export const slack = app.integration("slack", {
   description: "Post messages to Slack.",
@@ -35,7 +35,7 @@ export const slack = app.integration("slack", {
 export const jira = app.integration("jira", {
   description: "Create and read Jira issues.",
   baseUrl: { env: "JIRA_BASE_URL", default: "http://jira.invalid" },
-  credential: { ref: "credential-ref:jira", scheme: process.env.JIRA_AUTH_SCHEME || "Basic" },
+  credential: { ref: "credential-ref:jira", scheme: setting("JIRA_AUTH_SCHEME") || "Basic" },
   expose: false,
   operations: {
     create: { method: "POST", path: "/rest/api/3/issue", input: { fields: s.record(s.unknown()) }, output: s.record(s.unknown()), effect: "consequential", access: "integrations.use" },

@@ -12,6 +12,8 @@ import { NAVIGATION, go, parseRoute, type Route } from "./routes";
 import { Workspaces } from "./pages/workspaces";
 import { useWorkspaceNavigation } from "./workspace-nav";
 import { Today } from "./pages/today";
+import { AuthBoundrySignedOut } from "./authboundry";
+import { onArtifact, signInWithAuthBoundry } from "./target";
 // Sign-in and the session's edges: one implementation for the whole app (the products' copies were identical).
 import { ResetForm, SignedOut } from "../modules/canvas/src/auth";
 import { useSingleSignOn } from "../modules/canvas/src/sso";
@@ -95,11 +97,13 @@ export function App() {
   }, [session, principal, signInAsDevUser, openSignedOut]);
 
   // Single sign-on is the only way in, in production: a signed-out page goes straight to the provider.
-  useSingleSignOn({ ready: Boolean(session), signedIn: Boolean(principal), settings: session?.accounts, failed: notice?.tone === "critical", start: (id) => void client.signInWith(id) });
+  useSingleSignOn({ ready: !signInWithAuthBoundry && Boolean(session), signedIn: Boolean(principal), settings: session?.accounts, failed: notice?.tone === "critical", start: (id) => void client.signInWith(id) });
   const [resetToken, setResetToken] = useState<string | null>(null);
   // A Workspaces invitation, held in memory only while the person accepts it (FeltKit's AcceptInvitation).
   const [invitation, setInvitation] = useState<string | null>(null);
   useEffect(() => {
+    // Password resets and e-mailed invitations are a FeltKit server's; an artifact has neither.
+    if (onArtifact) return;
     void client.handleRedirect().then((r) => {
       if (r?.kind === "reset") setResetToken(r.token);
       else if (r?.kind === "invitation") (setInvitation(r.token), go("/workspaces", true));
@@ -112,7 +116,8 @@ export function App() {
   // Drawer on narrow screens, collapsible rail (remembered) on wide ones: stack-ui keeps that state.
   const shellState = useShellState();
   const me = principal ? { id: principal.id, name: principal.displayName ?? principal.id } : null;
-  const isMeetingsAdmin = holds(session?.permissions, "meetings.settings.write"); // the admin role holds meetings.settings.*
+  // A FeltKit server lists the permission itself; an AppBoundry host lists the role's pattern (meetings.settings.*).
+  const isMeetingsAdmin = Boolean(session?.permissions?.some((p) => p === "meetings.settings.write" || p === "meetings.settings.*"));
   const waiting = useQuery(api.mywork_actions.list, principal ? { status: "proposed" } : "skip")?.length ?? 0;
   // One sidebar: the workspace's conversations and screens are Hub destinations (src/workspace-nav.tsx).
   const workspace = useWorkspaceNavigation(Boolean(principal), route.section === "workspaces", report);
@@ -169,6 +174,7 @@ export function App() {
     // A workspace may be public: its page opens signed out, and the workspace decides what it shows.
     body = <WorkspaceView key={route.workspace.ref} route={route.workspace} signedIn={Boolean(principal)} principalId={principal?.id ?? null} onError={report} onInfo={inform} onHere={() => undefined} />;
   } else if (route.section === "canvas" && route.page === "invite") body = <Invite key={principal?.id ?? "anon"} signedIn={Boolean(principal)} onError={report} />;
+  else if ((!principal || !me) && signInWithAuthBoundry) body = <AuthBoundrySignedOut />;
   else if (!principal || !me) body = <SignedOut devUsers={session.devUsers} accounts={session.accounts ?? null} onDevSignIn={(id) => signInAsDevUser(id).catch(report)} onSignIn={signIn} onSignUp={signUp} />;
   else body = <Signed openNavigation={() => shellState.onNavigationToggle(true)} route={route} me={me} isMeetingsAdmin={isMeetingsAdmin} onError={report} dashboard={session.dashboard ?? null} onSignOut={session.devUsers.length ? undefined : () => void signOut().catch(report)} />;
 

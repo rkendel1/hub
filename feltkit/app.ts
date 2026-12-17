@@ -12,7 +12,8 @@
  * distributes applications, Organizational EVE orchestrates agents, AppPort carries contracts. Hub's server calls
  * them through FeltKit's integrations; the browser never does.
  */
-import { feltkit } from "@feltdb/feltkit";
+import { feltkit, setting } from "@feltdb/feltkit";
+import { artifact } from "#target";
 import { singleSignOn } from "./_sso.js";
 import { scoped } from "./_modules.ts";
 import { OWNER as MYWORK_OWNER, BRIDGE as MYWORK_BRIDGE, XADAPTER as MYWORK_XADAPTER } from "../modules/mywork/server/_roles.ts";
@@ -20,7 +21,7 @@ import { AGENT_CAPABILITIES as MYWORK_AGENT_CAPABILITIES, CAPABILITIES as MYWORK
 import { GUEST_BASE as MP_GUEST_BASE, MEMBER as MP_MEMBER, ADMIN as MP_ADMIN, OWNER as MP_OWNER, FOUNDRY as MP_FOUNDRY } from "../modules/multiplayer/server/_roleTable.ts";
 
 /** The deployment's single sign-on (feltkit/_sso.ts): with it, the only way in. */
-const sso = singleSignOn();
+const sso = artifact ? null : singleSignOn();
 
 // ---- Canvas (modules/canvas, from collab-space) ---------------------------------------------------------------------
 // Workspaces, canvases, objects, sessions, decisions, commitments. Who may read or change a given workspace is decided
@@ -120,9 +121,10 @@ export const app = feltkit({
     personalos: scoped("multiplayer", ["personalos.work", "personalos.call", "messages.read", "messages.write", "presence.write", "notifications.send", "webhooks.emit", "webhooks.deliver"]),
     "personalos-events": ["webhooks.receive", "multiplayer.personalos.events"],
   },
-  // One account per person. With single sign-on configured it is the only way in; a new account is a member.
+  // One account per person. With single sign-on configured it is the only way in; a new account is a member. An
+  // AppBoundry host serves no built-in accounts: people sign in through its AuthBoundry, so the artifact declares none.
   auth: {
-    accounts: { roles: ["member"], ...(sso ? { password: false } : {}) },
+    ...(artifact ? {} : { accounts: { roles: ["member"], ...(sso ? { password: false } : {}) } }),
     ...(sso ? { providers: sso.providers } : {}),
     // When a session ends (sign-out, revocation, expiry), the connections it held in a call end at once.
     onSessionEnd: "meetings_calls:sessionEnded",
@@ -156,7 +158,7 @@ export const app = feltkit({
     insecureLoopback: true,
   },
   // The model, by Resolver reference in production (changed there without a redeploy).
-  agent: { model: { production: "ref://prod/personalos/model", ...(process.env.PERSONALOS_MODEL_REF ? { development: process.env.PERSONALOS_MODEL_REF as `ref://${string}` } : {}) } },
+  agent: { model: { production: "ref://prod/personalos/model", ...(setting("PERSONALOS_MODEL_REF") ? { development: setting("PERSONALOS_MODEL_REF") as `ref://${string}` } : {}) } },
   services: {
     files: { maxBytes: 10 * 1024 * 1024 },
     notifications: { types: ["mention", "reply", "meeting.invited", "actionitem.assigned", "actionitem.due", "recap.ready", "reminder.due", "checkin.daily", "review.weekly", "outbox.result", "agent.replied"] },
@@ -165,7 +167,7 @@ export const app = feltkit({
         "maintenance.sweep": "meetings_maintenance:sweep", "agents.notify": "meetings_orgagents:notify",
         "reminder.fire": "mywork_reminders:fire", "checkin.fire": "mywork_checkins:fire", "review.fire": "mywork_weekly:fire",
         "research.step": "mywork_research:step", "invocation.process": "mywork_invocations:process", "x.poll": "mywork_xsurface:poll",
-        "x.reply": "mywork_xsurface:deliver", "anywhere.follow": "mywork_anywhere:follow", "outbox.deliver": "mywork_outbox:deliver",
+        "x.reply": "mywork_xsurface:deliver", "anywhere.follow": "mywork_anywhere:follow", "outbox.deliver": "mywork_outbox:deliver", "eve.follow": "mywork_eve:follow",
       },
     },
     // Signed outbound events to endpoints an operator registers (My Work).
