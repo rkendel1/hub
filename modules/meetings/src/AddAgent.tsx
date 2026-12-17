@@ -5,7 +5,7 @@
  * grants and need a person's approval of the exact call.
  *
  * Administrators also get the registration form and the list of registered agents (AgentRegistry). The host of a
- * meeting is not thereby an administrator: registering needs the agents.manage permission, which the server checks.
+ * meeting is not thereby an administrator: registering needs the meetings.agents.manage permission, which the server checks.
  */
 import { useState } from "react";
 import { useFeltKit, useQueryState, useSession } from "@feltdb/feltkit/react";

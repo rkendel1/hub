@@ -143,7 +143,7 @@ export function WorkspaceView({ route, signedIn, principalId, onError, onInfo, o
             </span>
             ·<span data-testid="access-level">{LEVEL_LABEL[level]}</span>
           </span>
-          {canWrite && <Button variant="ghost" size="sm" label="Rename workspace" onClick={() => setAsking("rename-workspace")} />}
+          {canWrite && <Button variant="ghost" size="sm" label="Rename board" onClick={() => setAsking("rename-workspace")} />}
         </div>
         <Tabs
           label="Canvases"
@@ -213,7 +213,7 @@ export function WorkspaceView({ route, signedIn, principalId, onError, onInfo, o
         <NameDialog id="rename-canvas" title="Rename canvas" label="Canvas name" initial={current.name} submitLabel="Rename" onClose={close} onSubmit={(name) => (name !== current.name ? updateCanvas({ rid: current.rid, name }).catch(onError) : undefined)} />
       )}
       {asking === "rename-workspace" && (
-        <NameDialog id="rename-workspace" title="Rename workspace" label="Workspace name" initial={w.name} submitLabel="Rename" onClose={close} onSubmit={(name) => (name !== w.name ? updateWs({ ref: w.rid, name }).catch(onError) : undefined)} />
+        <NameDialog id="rename-workspace" title="Rename board" label="Board name" initial={w.name} submitLabel="Rename" onClose={close} onSubmit={(name) => (name !== w.name ? updateWs({ ref: w.rid, name }).catch(onError) : undefined)} />
       )}
       <ConfirmAction
         id="delete-canvas"
@@ -301,8 +301,8 @@ function ReportHere({ here, onHere }: { here: Here; onHere: (here: Here) => void
 function Missing({ what, workspaceHref }: { what: "canvas" | "object"; workspaceHref: string }) {
   return (
     <div className="collab-space-narrow" data-testid="missing-resource" data-missing={what}>
-      <EmptyState headingLevel={1} title={`This ${what} does not exist`} body={`Nothing in this workspace has that ${what} address. It may have been deleted. Nothing else was opened in its place.`} />
-      <Button variant="secondary" label="Open the workspace" onClick={() => navigate(workspaceHref)} />
+      <EmptyState headingLevel={1} title={`This ${what} does not exist`} body={`Nothing in this board has that ${what} address. It may have been deleted. Nothing else was opened in its place.`} />
+      <Button variant="secondary" label="Open the board" onClick={() => navigate(workspaceHref)} />
     </div>
   );
 }
@@ -314,16 +314,16 @@ function AccessScreen({ code, message, refName, signedIn, onError }: { code?: st
   if (code === "NOT_FOUND") {
     return (
       <div className="collab-space-narrow">
-        <EmptyState headingLevel={1} title="No such workspace" body={`Nothing here is addressed by “${refName}”.`} />
+        <EmptyState headingLevel={1} title="No such board" body={`Nothing here is addressed by “${refName}”.`} />
       </div>
     );
   }
   return (
     <div className="collab-space-narrow" data-testid="access-screen">
-      <PageHeader title={signedIn ? "You don’t have access yet" : "This workspace is private"} description={message} />
+      <PageHeader title={signedIn ? "You don’t have access yet" : "This board is private"} description={message} />
       {signedIn ? (
         sent ? (
-          <p data-testid="request-status">Request sent ({sent}). The owner will see it in the workspace’s Share panel.</p>
+          <p data-testid="request-status">Request sent ({sent}). The owner will see it in the board’s Share panel.</p>
         ) : (
           <Form
             label="Request access"
@@ -385,7 +385,7 @@ function SharePanel({ workspace: w, level, principalId, onClose, onError, onInfo
             <Button size="sm" label="Copy" onClick={() => copy(a.value)} />
           </div>
         ))}
-        <p className="collab-space-muted">An address identifies the workspace; it never grants access. {principalId ? `You are ${principalId}.` : "You are not signed in."}</p>
+        <p className="collab-space-muted">An address identifies the board; it never grants access. {principalId ? `You are ${principalId}.` : "You are not signed in."}</p>
       </div>
       {isAdmin && (
         <>

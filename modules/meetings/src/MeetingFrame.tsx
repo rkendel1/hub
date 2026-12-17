@@ -1,7 +1,22 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { useMutation, useQueryState } from "@feltdb/feltkit/react";
 import { api } from "../../../feltkit/_generated/api.js";
 import { navigate, retrying, when } from "./util";
+
+/**
+ * "End meeting" inside the room's own top bar, beside Copy link, so it never covers the room's controls. The room docks it
+ * (useEndMeeting) while it is shown; without a room (the lobby, a page between calls) the frame shows it in the corner.
+ */
+type EndControl = { end: () => void; dock: () => () => void };
+const EndMeeting = createContext<EndControl | null>(null);
+
+export function EndMeetingButton() {
+  const control = useContext(EndMeeting);
+  const dock = control?.dock;
+  useEffect(() => dock?.(), [dock]);
+  if (!control) return null;
+  return <button className="secondary small" onClick={control.end} title="End the call and close the meeting">End meeting</button>;
+}
 
 /**
  * Around a meeting's page: what the server decided about the meeting as a whole.
@@ -56,6 +71,13 @@ export function MeetingFrame({ code, me, isAdmin, onError, children }: { code: s
       busy.current = false;
     }
   };
+  const [docked, setDocked] = useState(0);
+  const dock = useCallback(() => {
+    setDocked((n) => n + 1);
+    return () => setDocked((n) => n - 1);
+  }, []);
+  const endRef = useRef<() => Promise<void>>(async () => undefined);
+  const endNow = useCallback(() => void endRef.current(), []);
   const end = async () => {
     if (!confirm("End the meeting for everyone? The call stops and the link stays closed until the host reopens it. The recap is kept.")) return;
     try {
@@ -64,6 +86,8 @@ export function MeetingFrame({ code, me, isAdmin, onError, children }: { code: s
       onError(error);
     }
   };
+  endRef.current = end;
+  const control = useRef<EndControl>({ end: endNow, dock }).current;
 
   // Not mounted for a closed meeting nobody was in (the lobby would open the camera); one that closed around us stays mounted, hidden,
   // so the room closes its own devices as it does when a call ends.
@@ -72,7 +96,7 @@ export function MeetingFrame({ code, me, isAdmin, onError, children }: { code: s
 
   return (
     <>
-      {showChildren && <div style={{ display: closed ? "none" : "contents" }}>{children}</div>}
+      {showChildren && <div style={{ display: closed ? "none" : "contents" }}><EndMeeting.Provider value={canEnd ? control : null}>{children}</EndMeeting.Provider></div>}
       {closed && meeting && (
         <div className="center">
           <div className="card narrow stack">
@@ -91,7 +115,7 @@ export function MeetingFrame({ code, me, isAdmin, onError, children }: { code: s
           </div>
         </div>
       )}
-      {canEnd && (
+      {canEnd && docked === 0 && (
         <button className="secondary small" style={{ position: "fixed", top: 8, right: 8, zIndex: 40 }} onClick={() => void end()} title="End the call and close the meeting">
           End meeting
         </button>

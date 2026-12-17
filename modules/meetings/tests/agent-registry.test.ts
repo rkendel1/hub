@@ -69,10 +69,11 @@ test("the connect grant is never returned: not by register, the list, or the mee
 });
 
 test("the form is offered only to holders of agents.manage; its grant field is masked and nothing logs", () => {
-  assert.equal(canManageAgents(["agents.*", "settings.*"]), true, "the admin role");
-  assert.equal(canManageAgents(["agents.manage"]), true);
-  assert.equal(canManageAgents(["meetings.*", "agents.read", "agents.add"]), false, "the member role: hosting and adding are not registering");
-  assert.equal(canManageAgents(["agents.read"]), false);
+  assert.equal(canManageAgents(["meetings.agents.*", "meetings.settings.*"]), true, "the admin role (Hub's prefixed permissions)");
+  assert.equal(canManageAgents(["meetings.agents.manage"]), true);
+  assert.equal(canManageAgents(["agents.*", "agents.manage"]), false, "an unprefixed grant is another module's, never Meetings'");
+  assert.equal(canManageAgents(["meetings.meetings.*", "meetings.agents.read", "meetings.agents.add"]), false, "the member role: hosting and adding are not registering");
+  assert.equal(canManageAgents(["meetings.agents.read"]), false);
   assert.equal(canManageAgents([]), false);
   assert.equal(canManageAgents(undefined), false);
 

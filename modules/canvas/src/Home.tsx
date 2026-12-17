@@ -39,19 +39,19 @@ export function Home({ onError }: { onError: (e: unknown) => void }) {
       path = raw.startsWith("/w/") ? raw : `/w/${raw}`;
     }
     if (parseWorkspacePath(path)) navigate(path);
-    else onError(new Error("That is not a workspace address (…/w/<workspace>)."));
+    else onError(new Error("That is not a canvas address (…/w/<canvas>)."));
   };
 
   return (
     <div className="collab-space-home">
-      <section className="collab-space-home__list" aria-label="Your workspaces">
-        <PageHeader title="Workspaces" description="Workspaces you own or have been granted." />
+      <section className="collab-space-home__list" aria-label="Your canvases">
+        <PageHeader title="Canvases" description="Canvas boards you own or have been granted. Each board holds one or more canvases." />
         {mine.error ? (
-          <ErrorPanel title="Workspaces could not be loaded" message={mine.error.message} />
+          <ErrorPanel title="Canvases could not be loaded" message={mine.error.message} />
         ) : !mine.data ? (
-          <Loading what="workspaces" />
+          <Loading what="canvases" />
         ) : mine.data.length === 0 ? (
-          <EmptyState title="No workspaces yet" body="Create one to start." />
+          <EmptyState title="No canvases yet" body="Create one to start." />
         ) : (
           <ul className="collab-space-workspaces" data-testid="workspace-list">
             {mine.data.map((w) => (
@@ -69,8 +69,8 @@ export function Home({ onError }: { onError: (e: unknown) => void }) {
         )}
       </section>
       <section className="collab-space-home__side" aria-label="Create or open">
-        <Form label="New workspace" submitLabel="Create workspace" busy={busy} onSubmit={() => void submit()}>
-          <h2>New workspace</h2>
+        <Form label="New canvas" submitLabel="Create canvas" busy={busy} onSubmit={() => void submit()}>
+          <h2>New canvas</h2>
           <TextField id="ws-name" label="Name" value={name} onChange={setName} maxlength={120} placeholder="Q1 launch" required />
           <TextField id="ws-description" label="Description" value={description} onChange={setDescription} maxlength={2000} hint="Optional" />
           <Select
@@ -84,7 +84,7 @@ export function Home({ onError }: { onError: (e: unknown) => void }) {
             ]}
           />
         </Form>
-        <Form label="Open a workspace" submitLabel="Open" submitVariant="secondary" onSubmit={open}>
+        <Form label="Open a canvas" submitLabel="Open" submitVariant="secondary" onSubmit={open}>
           <h2>Open by address</h2>
           <TextField id="ws-address" label="Address" value={address} onChange={setAddress} placeholder="https://…/w/launch-plan" />
         </Form>

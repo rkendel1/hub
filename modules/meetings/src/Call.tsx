@@ -8,6 +8,8 @@ import { CaptureDialog, ObservationLine } from "./Observe";
 import { OrgAgents } from "./AddAgent";
 import { EvidenceList } from "./Evidence";
 import { clock, describe, navigate, retrying } from "./util";
+import { EndMeetingButton } from "./MeetingFrame";
+import { Invitees } from "./Invitees";
 
 type Me = { id: string; name: string };
 type Peer = { id: string; callId: string; principalId: string; name: string; kind: "person" | "agent"; joinedAt: number; lastSeenAt: number; leftAt?: number; mic: boolean; cam: boolean; screen: boolean; hand: boolean };
@@ -550,7 +552,10 @@ function Room(props: { code: string; me: Me; meeting: { title: string; code: str
         </div>
         {recordingOn && <span className="badge recording-badge" role="status">● Recording · started by {recordingOn.byName}</span>}
         {offline && <span className="badge offline-badge" role="status">Connection lost: reconnecting…</span>}
-        <button className="secondary small" onClick={() => void navigator.clipboard?.writeText(location.href)}>Copy link</button>
+        <div className="row-actions">
+          <button className="secondary small" onClick={() => void navigator.clipboard?.writeText(location.href)}>Copy link</button>
+          <EndMeetingButton />
+        </div>
       </div>
 
       <div className={`room-body ${panel ? "with-panel" : ""}`}>
@@ -771,13 +776,13 @@ function People({ peers, me, isHost, remotes, onRemove }: { peers: Peer[]; me: s
 function AccessEditor({ code, meeting, onError }: { code: string; meeting: { access: string; invited: string[]; agents?: string }; onError: (e: unknown) => void }) {
   const update = useMutation(api.meetings_meetings.update);
   const [access, setAccess] = useState(meeting.access as "link" | "invited");
-  const [invited, setInvited] = useState(meeting.invited.join(", "));
+  const [invited, setInvited] = useState<string[]>(meeting.invited);
   const [agents, setAgents] = useState((meeting.agents ?? "approved") as "approved" | "open");
   const [saved, setSaved] = useState(false);
   const save = async (e: FormEvent) => {
     e.preventDefault();
     try {
-      await retrying(() => update({ code, access, agents, invited: invited.split(/[\s,]+/).filter(Boolean) }));
+      await retrying(() => update({ code, access, agents, invited }));
       setSaved(true);
       setTimeout(() => setSaved(false), 2000);
     } catch (error) {
@@ -798,7 +803,7 @@ function AccessEditor({ code, meeting, onError }: { code: string; meeting: { acc
           <option value="open">Any agent that has the link</option>
         </select>
       </label>
-      <label className="field"><span>Invited ids (people and agents)</span><input value={invited} onChange={(e) => setInvited(e.target.value)} placeholder="grace, claude" /></label>
+      <Invitees value={invited} onChange={setInvited} idPrefix={`access-${code}`} />
       <button className="secondary small">{saved ? "Saved" : "Save access"}</button>
     </form>
   );

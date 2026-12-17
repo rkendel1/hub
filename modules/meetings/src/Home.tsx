@@ -3,6 +3,7 @@ import { useFeltKit, useMutation, useQueryState } from "@feltdb/feltkit/react";
 import { api } from "../../../feltkit/_generated/api.js";
 import { useBrand } from "./brand";
 import { codeFrom, describe, navigate, when } from "./util";
+import { Invitees } from "./Invitees";
 
 export function Home({ me, demo = false, onError }: { me: { id: string; name: string }; demo?: boolean; onError: (e: unknown) => void }) {
   const brand = useBrand();
@@ -28,7 +29,7 @@ export function Home({ me, demo = false, onError }: { me: { id: string; name: st
   const [title, setTitle] = useState("");
   const [access, setAccess] = useState<"link" | "invited">("link");
   const [agents, setAgents] = useState<"approved" | "open">("approved");
-  const [invited, setInvited] = useState("");
+  const [invited, setInvited] = useState<string[]>([]);
   const [scheduled, setScheduled] = useState("");
   const [join, setJoin] = useState("");
   const [busy, setBusy] = useState(false);
@@ -41,10 +42,10 @@ export function Home({ me, demo = false, onError }: { me: { id: string; name: st
         title: title.trim() || (now ? `${me.name.split(" ")[0]}'s meeting` : "Meeting"),
         access,
         agents,
-        invited: invited.split(/[\s,]+/).filter(Boolean),
+        invited,
         ...(!now && scheduled ? { scheduledFor: new Date(scheduled).getTime() } : {}),
       });
-      setTitle(""); setInvited(""); setScheduled("");
+      setTitle(""); setInvited([]); setScheduled("");
       if (now) navigate({ page: "call", code: m.code });
     } catch (error) {
       onError(error);
@@ -122,10 +123,7 @@ export function Home({ me, demo = false, onError }: { me: { id: string; name: st
                 <option value="open">Any agent that has the link</option>
               </select>
             </label>
-            <label className="field">
-              <span>Invite (user or agent ids, comma separated)</span>
-              <input value={invited} onChange={(e) => setInvited(e.target.value)} placeholder="grace, claude" />
-            </label>
+            <Invitees value={invited} onChange={setInvited} idPrefix="new-meeting" />
             <label className="field">
               <span>When (optional)</span>
               <input type="datetime-local" value={scheduled} onChange={(e) => setScheduled(e.target.value)} />

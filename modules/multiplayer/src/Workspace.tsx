@@ -210,8 +210,8 @@ export function WorkspaceView(props: { workspaceId: string; me: Me; live: boolea
 
       {modal === "channel" && <CreateChannel workspaceId={workspaceId} onClose={closeModal} onCreated={(id) => { setModal(null); openAt(id); }} toasts={toasts} />}
       {modal === "dm" && <NewConversation workspaceId={workspaceId} me={me} members={members} onClose={closeModal} onOpen={(id) => { setModal(null); openAt(id); }} toasts={toasts} />}
-      {modal === "invite" && <Modal title="Invite people" onClose={closeModal} wide><InvitationsPanel /></Modal>}
-      {modal === "addMembers" && channelId && <AddMembers channelId={channelId} members={members} onClose={() => setModal(null)} toasts={toasts} />}
+      {modal === "invite" && <Modal title="Invite people" onClose={closeModal} wide><InvitePeople /></Modal>}
+      {modal === "addMembers" && channelId && <AddMembers channelId={channelId} members={members} onClose={() => setModal(null)} onInvite={canManage ? () => setModal("invite") : undefined} toasts={toasts} />}
     </div>
   );
 }
@@ -515,6 +515,11 @@ function Composer({ channelId, rootId, members, placeholder, toasts, onTyping, o
   const query = /(?:^|\s)@([a-z0-9-]*)$/i.exec(text)?.[1];
   const suggestions = query !== undefined ? members.filter((m) => m.handle.startsWith(query.toLowerCase()) || m.displayName.toLowerCase().startsWith(query.toLowerCase())).slice(0, 6) : [];
 
+  // @eve reaches EVE only where EVE is a member of the workspace (feltkit/messages.ts: mentions resolve to members only).
+  // In Hub, EVE is not admitted to workspaces (docs/MIGRATION.md: EVE Foundry is not migrated), so say where EVE is
+  // instead of posting a mention that silently reaches no one.
+  const eveAbsent = /(?:^|\s)@eve\b/i.test(text) && !members.some((m) => m.handle === "eve");
+
   const change = (v: string) => {
     setText(v);
     if (v && Date.now() - lastTyping.current > 2500) { lastTyping.current = Date.now(); onTyping(true); }
@@ -557,6 +562,12 @@ function Composer({ channelId, rootId, members, placeholder, toasts, onTyping, o
       )}
       {files.length > 0 && <div className="pending-files">{files.map((f) => <span key={f.id} className="tag">📎 {f.name} <button type="button" className="icon-btn small" onClick={() => setFiles((x) => x.filter((y) => y.id !== f.id))} aria-label={`Remove ${f.name}`}>×</button></span>)}</div>}
       <textarea ref={input} value={text} onChange={(e) => change(e.target.value)} onKeyDown={onKey} placeholder={placeholder} aria-label={placeholder} rows={1} />
+      {eveAbsent && (
+        <p className="muted small" role="note" data-testid="eve-not-here">
+          EVE isn't a member of this workspace, so @eve reaches no one here.{" "}
+          Your own assistant is in {hubNavigate ? <a href="/ask" onClick={(e) => { e.preventDefault(); hubNavigate?.("/ask"); }}>Ask</a> : "Ask"}.
+        </p>
+      )}
       <div className="composer-bar">
         <label className="icon-btn" title="Attach a file (up to 1 MB)">📎<input type="file" multiple hidden onChange={(e) => { void attach(e.target.files); e.target.value = ""; }} aria-label="Attach a file" /></label>
         <span className="muted small hint">Enter to send · Shift+Enter for a new line · @ to mention</span>
@@ -786,7 +797,26 @@ function NewConversation({ workspaceId, me, members, onClose, onOpen, toasts }: 
   );
 }
 
-function AddMembers({ channelId, members, onClose, toasts }: { channelId: string; members: Member[]; onClose: () => void; toasts: Toasts }) {
+/**
+ * Inviting people to the workspace. Where the host sends invitations (a FeltKit server), FeltKit's own panel: an e-mail
+ * with a link that works once. Where it does not (an AppBoundry host: tenancy@1 offers no invitations, settings.invitations
+ * is false), FeltKit's panel draws nothing, so say how people join there instead of opening an empty dialog.
+ */
+function InvitePeople() {
+  const tenant = useTenant();
+  if (tenant.settings?.invitations !== false) return <InvitationsPanel />;
+  const id = tenant.current?.id ?? "<workspace id>";
+  return (
+    <div className="stack" data-testid="invitations-unavailable">
+      <p>This deployment can't send workspace invitations yet: its host adds people to a workspace only when the operator provisions them. Nobody can join by e-mail link here.</p>
+      <p className="muted small">Ask the operator to add each person, with the id they sign in with:</p>
+      <pre className="small"><code>appboundry admin tenants provision --user &lt;their id&gt; --role workspace-member --tenant {id}</code></pre>
+      <p className="muted small">Once added, they appear in People and can be added to channels and invited to meetings by name or e-mail address.</p>
+    </div>
+  );
+}
+
+function AddMembers({ channelId, members, onClose, onInvite, toasts }: { channelId: string; members: Member[]; onClose: () => void; onInvite?: (() => void) | undefined; toasts: Toasts }) {
   const ch = useQueryState(api.multiplayer_channels.get, { channelId });
   const add = useMutation(api.multiplayer_channels.addMembers);
   const [picked, setPicked] = useState<string[]>([]);
@@ -795,10 +825,15 @@ function AddMembers({ channelId, members, onClose, toasts }: { channelId: string
   return (
     <Modal title={`Add people to ${ch.data?.kind === "group" ? "this conversation" : "#" + (ch.data?.name ?? "")}`} onClose={onClose}>
       <div className="stack">
-        {candidates.length === 0 ? <p className="muted">Everyone in the workspace is already here.</p> : (
+        {candidates.length === 0 ? (
+          <>
+            <p className="muted">Everyone in the workspace is already here. To add someone new, invite them to the workspace first.</p>
+            {onInvite ? <button onClick={onInvite}>Invite people to the workspace</button> : <p className="muted small">A workspace administrator invites new people.</p>}
+          </>
+        ) : (
           <ul className="people pick">{candidates.map((m) => <li key={m.participantId}><label><input type="checkbox" checked={picked.includes(m.participantId)} onChange={(e) => setPicked((x) => e.target.checked ? [...x, m.participantId] : x.filter((y) => y !== m.participantId))} /> <Avatar name={m.displayName} kind={m.kind} size={24} /> {m.displayName} <span className="muted small">{m.kind === "agent" ? "agent" : m.title ?? ""}</span></label></li>)}</ul>
         )}
-        <button disabled={!picked.length} onClick={() => void add({ channelId, participantIds: picked }).then(onClose, toasts.error)}>Add {picked.length || ""}</button>
+        {candidates.length > 0 && <button disabled={!picked.length} onClick={() => void add({ channelId, participantIds: picked }).then(onClose, toasts.error)}>Add {picked.length || ""}</button>}
       </div>
     </Modal>
   );

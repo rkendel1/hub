@@ -2,7 +2,7 @@
  * Registering the organization's agents from the Agents panel: the parts that are plain logic, kept apart from React.
  *
  * Nothing here authorizes anything. The server decides (feltkit/orgagents.ts: `register` and `setStatus` need the
- * `agents.manage` permission, which only the admin role holds); the browser only decides what to show.
+ * `meetings.agents.manage` permission, which only the admin role holds); the browser only decides what to show.
  */
 
 /** Whether a session's permissions include `needed`, directly or through a wildcard such as `agents.*`. */
@@ -11,8 +11,13 @@ export function holds(permissions: readonly string[] | undefined | null, needed:
   return permissions.some((p) => p === needed || p === "*" || (p.endsWith(".*") && needed.startsWith(p.slice(0, -1))));
 }
 
-/** Show the registration form and the admin list only to someone who can use them; the server refuses everyone else regardless. */
-export const canManageAgents = (permissions: readonly string[] | undefined | null): boolean => holds(permissions, "agents.manage");
+/**
+ * Show the registration form and the admin list only to someone who can use them; the server refuses everyone else regardless.
+ * In Hub every Meetings permission carries the module's prefix (SOURCE.json: agents.manage → meetings.agents.manage), the name
+ * `register` and `setStatus` require; asking for the unprefixed name hid the form from every administrator.
+ */
+export const MANAGE_AGENTS = "meetings.agents.manage";
+export const canManageAgents = (permissions: readonly string[] | undefined | null): boolean => holds(permissions, MANAGE_AGENTS);
 
 export type RegistrationForm = { principalId: string; name: string; purpose: string; operatedBy: string; connector: "" | "eve"; connectorGrant: string };
 

@@ -1,6 +1,6 @@
 /**
  * Administrators register and suspend the organization's agents here (Agents panel). Only `orgagents.register` and
- * `orgagents.setStatus` change anything, and the server lets only holders of `agents.manage` (the admin role) call them:
+ * `orgagents.setStatus` change anything, and the server lets only holders of `meetings.agents.manage` (the admin role) call them:
  * this component is shown to them and to no one else, but it is not what keeps anyone out.
  *
  * The connect grant is a secret. It is typed into a masked field, sent once, and cleared whether or not the call

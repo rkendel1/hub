@@ -6,6 +6,7 @@ import { useSingleSignOn } from "./sso";
 import { Home } from "./Home";
 import { Call } from "./Call";
 import { MeetingFrame } from "./MeetingFrame";
+import { holds } from "./agent-admin";
 import { Recap } from "./Recap";
 import { Settings } from "./Settings";
 import { PERSONAS, chosenPersona, demoActive, signInAsPersona } from "./demo";
@@ -24,7 +25,7 @@ export function App() {
   const principal = session?.principal ?? null;
   const brand = useBrand();
   useApplyBrand(brand);
-  const isAdmin = Boolean(session?.permissions?.includes("meetings.settings.write"));
+  const isAdmin = holds(session?.permissions, "meetings.settings.write");
 
   // In development, sign in as the first dev user so the app works on first load.
   const tried = useRef(false);
