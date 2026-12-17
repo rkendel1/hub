@@ -2,6 +2,7 @@
 import { seatGeneration } from "./_authz.js";
 import { localRole } from "./_roles.js";
 import { activity, channelMembers, channels, messages, participants } from "./app.js";
+import { inThisWorkspace } from "../../../feltkit/_orgeve.ts";
 
 type W = { db: { find(c: any, f?: any): Promise<any[]>; get(c: any, id: string): Promise<any>; insert(c: any, v: any): Promise<string>; patch(c: any, id: string, v: any): Promise<unknown> }; tenancy: Members["tenancy"] };
 type R = { db: { find(c: any, f?: any): Promise<any[]>; get(c: any, id: string): Promise<any> } };
@@ -37,6 +38,11 @@ export async function directory(ctx: R & Members): Promise<any[]> {
     const [p] = await ctx.db.find(participants, { principalId: profileOf(m) });
     if (p) out.set(p.id, p);
   }
+  // The organization's EVE, where Hub's administrators made her available (feltkit/_orgeve.ts).
+  if (await inThisWorkspace(ctx)) {
+    const [eve] = await ctx.db.find(participants, { principalId: EVE_PRINCIPAL });
+    if (eve) out.set(eve.id, eve);
+  }
   for (const cm of await ctx.db.find(channelMembers, {})) {
     if (out.has(cm.participantId)) continue;
     const p = await ctx.db.get(participants, cm.participantId);
@@ -48,7 +54,9 @@ export async function directory(ctx: R & Members): Promise<any[]> {
 /** Whether a participant is in the session's workspace (see directory). */
 export async function inWorkspace(ctx: R & Members, participant: { id: string; principalId: string; persona?: boolean }): Promise<boolean> {
   if (participant.persona) return (await ctx.db.find(channelMembers, { participantId: participant.id })).length > 0;
-  return (await ctx.tenancy.members()).some((m) => profileOf(m) === participant.principalId);
+  if ((await ctx.tenancy.members()).some((m) => profileOf(m) === participant.principalId)) return true;
+  // @eve without an EVE member in the workspace: the organization's EVE, where Hub's administrators placed her.
+  return participant.principalId === EVE_PRINCIPAL && (await inThisWorkspace(ctx));
 }
 
 /**

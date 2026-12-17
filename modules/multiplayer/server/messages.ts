@@ -1,6 +1,8 @@
 import { fail, s } from "@feltdb/feltkit";
 import { agentRequests, app, attachments, channelMembers, messages, participants, reactions, sharedObjects } from "./app.js";
 import { EVE_HANDLE, requestFromMessage } from "./_foundry.js";
+import { localRole } from "./_roles.js";
+import { askFromMessage } from "../../../feltkit/orgeve.ts";
 import { readableChannels, loadChannel, loadWorkspace } from "./_authz.js";
 import { currentSeats, insertMessage, inWorkspace, joinChannel, PERSONALOS, ROOM_AGENT } from "./_ops.js";
 import { mentionedHandles, record } from "./_util.js";
@@ -116,7 +118,10 @@ export const send = app.mutation({
     const eve = mentioned.find((p) => p.handle === EVE_HANDLE && p.kind === "agent")
       ?? (mentionedHandles(body).includes("assistant") && !mentioned.some((p) => p.handle === "assistant") ? (await ctx.db.find(participants, { handle: EVE_HANDLE }))[0] : undefined);
     if (eve && participant.kind === "human" && !participant.persona && (await inWorkspace(ctx, eve))) {
-      await requestFromMessage(ctx, channel, { id, text: body }, participant, eve.id);
+      // An EVE worker that is a member of this workspace takes it as an objective; otherwise the organization's EVE,
+      // where Hub's administrators made her available here, is asked through Hub's connection (feltkit/orgeve.ts).
+      if ((await ctx.tenancy.members()).some((m: any) => localRole(m.role) === "eve")) await requestFromMessage(ctx, channel, { id, text: body }, participant, eve.id);
+      else await askFromMessage(ctx, channel, { id, text: body }, participant, eve.id);
     }
     // For endpoints an operator registers in Studio (Services → Webhooks). Text leaves the app only
     // for public channels; private channels, DMs and groups send ids alone.

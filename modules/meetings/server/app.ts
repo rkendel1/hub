@@ -182,7 +182,7 @@ const AppPortRequest = {
 };
 const AppPortResponse = s.object({ ok: s.boolean(), output: s.optional(s.unknown()), error: s.optional(s.object({ code: s.string(), message: s.string() })) });
 export const eveApp = app.integration("eve", {
-  description: "The organization's Eve application: start or end Eve's work for a meeting (AppPort, under the grant it issued to this Meetings).",
+  description: "The organization's Eve application: start or end Eve's work for a meeting, and ask her for work from a workspace (AppPort, under the grant it issued to Hub).",
   baseUrl: { env: "EVE_APP_URL", development: "http://127.0.0.1:3300" },
   credential: "credential-ref:eve",
   timeoutMs: 15000,
@@ -212,6 +212,27 @@ export const eveApp = app.integration("eve", {
       output: AppPortResponse,
       effect: "consequential",
       access: "meetings.agents.add",
+      expose: false,
+    },
+    // The same connection, for the rest of Hub: a workspace conversation asks the organization's EVE for work
+    // (feltkit/orgeve.ts). One connection of kind Hub in Org EVE holds these and the meeting capabilities.
+    request: {
+      method: "POST",
+      path: "/appport",
+      input: { ...AppPortRequest, input: s.object({ message: s.string({ minLength: 1, maxLength: 8000 }), reference: s.optional(s.string({ maxLength: 300 })), idempotencyKey: s.optional(s.string({ maxLength: 120 })) }) },
+      output: AppPortResponse,
+      effect: "consequential",
+      access: "meetings.eve.work",
+      expose: false, // only through feltkit/orgeve.ts's jobs, for a request a person made in a conversation
+    },
+    read: {
+      method: "POST",
+      path: "/appport",
+      input: { ...AppPortRequest, input: s.object({ session: s.string({ maxLength: 160 }), run: s.optional(s.string({ maxLength: 160 })) }) },
+      output: AppPortResponse,
+      effect: "observation",
+      readOnly: true, // AppPort takes every request, reads included, as a POST
+      access: "meetings.eve.work",
       expose: false,
     },
   },

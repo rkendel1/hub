@@ -212,7 +212,10 @@ export const turn = app.action({
       const user = await ctx.runMutation(api.mywork_turnstate.recordUser, { ...(conversationId ? { conversationId } : {}), clientId, text });
       let runId: string | undefined;
       let problem: string | undefined;
-      try {
+      // Hub's administrators decide where the organization's EVE may be used (feltkit/_orgeve.ts).
+      const where = (await ctx.runQuery({ name: "orgeve:availability" } as never, {} as never)) as { ask: boolean };
+      if (!where.ask) problem = "an administrator has not made her available in Ask";
+      else try {
         const out = (await ctx.integrations.invoke("eveapi.ask", { message: forEve, source: "Boundry Hub", idempotencyKey: user.messageId })) as { run?: { id?: unknown }; lastRun?: { id?: unknown } };
         const id = out.run?.id ?? out.lastRun?.id;
         if (typeof id === "string" && id) runId = id;
